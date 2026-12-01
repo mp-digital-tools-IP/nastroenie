@@ -243,7 +243,7 @@ add('takeover','Прораб · лист передачи','Что переда�
     '<p class="formline">Замечание / срок / ответственный ____________________________________________</p>'+
     '<h3>Что удобно оставить себе</h3><p>Учёт решений и КП, согласование образцов и раскладок, разметка мебели малярной лентой, фотофиксация, защита готовых поверхностей, окраска подготовленных сухих помещений и сборка отдельно стоящей мебели после приёмки основания. Конструктив, работы у открытой кромки, энергоснабжение, испытания, инженерия мокрых зон, тяжёлое стекло и парная входят в пакеты профильных специалистов.</p>'+
     '<h3>Основания проверки</h3><p class="small">В альбоме 2024 года 118 страниц. Страницы 1–3 содержат перечень чертежей, 4–13 — обмер, демонтаж, монтаж и проёмы, 14–20 — мебель, 21–42 — инженерные системы, полы и потолки. На страницах 43–118 показаны развёртки, заказные изделия и визуализации. Основанием послужили альбом, описание владельца и проверка геометрии трёх вариантов квартиры. Натурное обследование предстоит. Правовой маршрут и допуски для этой квартиры определяются по документам на дом и фактическим работам.</p>'+
-    f'<p class="links"><a href="{album_url}">Исходный альбом ↗</a> · <a href="{mos_url}">Правительство Москвы · техническое заключение по ранее выполненным работам ↗</a></p>')
+    f'<p class="links"><a href="{album_url}">Исходный альбом ↗</a> · <a data-opening href="https://mp-digital-tools-ip.github.io/nastroenie/guide/opening/">Лестничный проём и документы дома ↗</a> · <a href="{mos_url}">Правительство Москвы · техническое заключение по ранее выполненным работам ↗</a></p>')
 
 style="""
 :root{color-scheme:light;--ink:#24382e;--muted:#58665c;--rule:#cdd5c9;--green:#385743;--paper:#fbfaf5}
@@ -267,8 +267,10 @@ for number,(key,category,title,lead,body) in enumerate(sections,1):
         body+='<nav class="tourviews" aria-label="Открыть в 3D-модели">' + ''.join(f'<a data-tour href="../03 Модель ремонта/Модель ремонта.html?{escape(params)}">{escape(label)} ↗</a>' for label,params in tour_views[key])+'</nav>'
     pages.append(f'<section class="sheet" id="{key}"><div class="kicker">{escape(category)}</div><{tag}>{escape(title)}</{tag}><p class="lead">{escape(lead)}</p>{body}<footer><span>ЖК Настроение · 1 декабря 2026</span><span>{number:02} / {len(sections):02}</span></footer></section>')
 doc=f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Настроение · порядок ремонта</title><style>{style}</style></head><body>
-<nav class="topbar"><a id="tour" href="../03 Модель ремонта/Модель ремонта.html">← В 3D-модель</a><a href="Комплектация и работы.xlsx">Книга комплектации</a><a href="Порядок ремонта.pdf">Скачать PDF</a><button type="button" onclick="window.print()">Печать</button></nav>
+<nav class="topbar"><a id="tour" href="../03 Модель ремонта/Модель ремонта.html">← В 3D-модель</a><a id="opening" href="Расчёт проёма/index.html">Лестничный проём</a><a href="Комплектация и работы.xlsx">Книга комплектации</a><a href="Порядок ремонта.pdf">Скачать PDF</a><button type="button" onclick="window.print()">Печать</button></nav>
 <main><details class="contents"><summary>Содержание · {len(sections)} разделов</summary><ol>{contents}</ol></details>{''.join(pages)}</main>
-<script>if(location.protocol==='https:'||location.protocol==='http:'){{document.getElementById('tour').href='../';for(const a of document.querySelectorAll('[data-tour]'))a.href='../'+a.search}}</script></body></html>"""
+<script>const online=/^https?:$/.test(location.protocol),portable=decodeURIComponent(location.pathname).split('/').includes('guide');
+if(online||portable){{const tour=online?'../':'../Модель ремонта.html';document.getElementById('tour').href=tour;document.getElementById('opening').href=online?'opening/':'opening/index.html';for(const a of document.querySelectorAll('[data-tour]'))a.href=tour+a.search}}
+if(!online)document.querySelector('[data-opening]').onclick=e=>{{e.preventDefault();location.href=document.getElementById('opening').href}};</script></body></html>"""
 (out/'Порядок ремонта.html').write_text(doc,encoding='utf8')
 print(len(sections),'sections')

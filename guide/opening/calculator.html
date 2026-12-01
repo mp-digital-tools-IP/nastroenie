@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Расчёт нагрузки · Лестничный проём</title>
+<link rel="stylesheet" href="opening.css"></head><body>
+<nav><div><a href="index.html">← Расчётная записка</a><a href="building.html">Документы дома</a><button type="button" onclick="window.print()">Печать</button></div></nav>
+<main><header><small>ЖК Настроение / Лестница</small><h1>Сбор нагрузок</h1>
+<p>Поля размеров заполнены по листу 13. Подставьте размеры, которые измерит специалист на объекте. Форма пересчитывает площадь и вес. Для проверки оставшейся плиты нужны её опоры, армирование и фактическое состояние кромок.</p></header>
+<section><h2>Размеры выреза</h2><p>Для прямоугольного выреза. Если стороны расходятся, для обследования запишите четыре стороны, диагонали и положение каждого угла относительно осей дома.</p>
+<div class="grid"><label>Ширина, мм<input id="w" value="1060" inputmode="decimal"></label><label>Длина, мм<input id="l" value="1990" inputmode="decimal"></label></div>
+<div class="numbers" aria-live="polite"><div><span>Площадь</span><output id="area"></output></div><div><span>Периметр</span><output id="perimeter"></output></div></div>
+<p id="dimHint" class="hint"></p></section>
+<section><h2>Что убрали при вырезании</h2><p>Площадь × 1,5 кН/м² даёт временную жилую нагрузку, которая приходилась бы на этот прямоугольник сплошного пола. После вырезания пол здесь отсутствует. Прикладывать эту силу по контуру проёма нельзя.</p>
+<div class="numbers" aria-live="polite"><div><span>Условная жилая нагрузка до вырезания</span><output id="live"></output></div></div>
+<p>Для веса удалённого железобетона укажите фактическую толщину вырезанного участка и удельный вес материала. Параметры типовых плит из экспертизы дома приведены в соседней вкладке для сверки.</p>
+<div class="grid"><label>Толщина удалённого бетона, мм<input id="depth" inputmode="decimal" placeholder="По замеру"></label><label>Удельный вес железобетона, кН/м³<input id="gamma" inputmode="decimal" placeholder="По расчётным исходным данным"></label></div>
+<div class="numbers" aria-live="polite"><div><span>Площадь × толщина × удельный вес</span><output id="weight"></output></div></div><p id="weightHint" class="hint"></p></section>
+<section><h2>Что добавит новый пол</h2><p>Введите толщину и плотность одного сплошного слоя, например стяжки. Для нескольких слоёв рассчитайте каждый и сложите их нагрузки на квадратный метр. Площадь укладки должна исключать открытый проём.</p>
+<div class="grid"><label>Толщина слоя, мм<input id="t" inputmode="decimal" placeholder="По составу пола"></label><label>Плотность, кг/м³<input id="density" inputmode="decimal" placeholder="По паспорту материала"></label><label>Площадь укладки, м²<input id="spread" inputmode="decimal" placeholder="По обмеру"></label></div>
+<div class="numbers" aria-live="polite"><div><span>Нагрузка одного слоя</span><output id="q"></output></div><div><span>Вес слоя на площади укладки</span><output id="layerTotal"></output></div></div><p id="layerHint" class="hint"></p></section>
+<section><h2>Жилые помещения верхнего уровня</h2>
+<table><thead><tr><th>Помещение по альбому</th><th>Площадь</th><th>Временная нагрузка при полном загружении</th></tr></thead><tbody><tr><td>Мастер-спальня</td><td>14,75 м²</td><td>22,125 кН</td></tr><tr><td>Детская</td><td>15,23 м²</td><td>22,845 кН</td></tr></tbody></table>
+<p>Здесь использовано полное нормативное значение 1,5 кН/м² для жилых комнат. Для лестницы, обслуживающей квартиру, в таблице 8.3 указано 3,0 кН/м². Вес марша и реакции его креплений конструктор считает по выбранной лестнице. <a href="https://api.faufcc.ru/api/assets/263487d9-3f16-4346-a192-aa66ea6a32a5/download#page=11">Таблица 8.3 СП 20.13330.2016 ↗</a></p></section>
+<footer><a href="index.html">Путь нагрузки и задание конструктору</a><button type="button" id="reset">Вернуть исходные поля</button></footer></main>
+<script>
+const field=id=>document.getElementById(id);
+function read(id){
+ const input=field(id),v=input.value.trim().replace(',','.');
+ const n=/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(v)?Number(v):NaN;
+ const valid=Number.isFinite(n)&&n>0;
+ input.setAttribute('aria-invalid',!!v&&!valid);
+ return valid?n:null
+}
+function result(id,n,unit){
+ field(id).textContent=n==null||!Number.isFinite(n)?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:4})+' '+unit
+}
+function compute(){
+ const w=read('w'),l=read('l'),h=read('depth'),gamma=read('gamma'),t=read('t'),density=read('density'),spread=read('spread');
+ const a=w&&l?w*l/1e6:null,q=t&&density?t*density*9.81/1e6:null;
+ result('area',a,'м²');result('perimeter',a?2*(w+l)/1000:null,'м');result('live',a?1.5*a:null,'кН');
+ result('weight',a&&h&&gamma?a*h*gamma/1000:null,'кН');result('q',q,'кН/м²');result('layerTotal',q&&spread?q*spread:null,'кН');
+ field('dimHint').textContent=!a?'Нужны два положительных размера в миллиметрах.':w===1060&&l===1990?'Размеры совпадают с листом 13.':'Расчёт по введённым размерам.';
+ field('weightHint').textContent=a&&h&&gamma?'Полученный вес относится к удалённому участку.':'Для расчёта нужны размеры проёма, толщина и удельный вес.';
+ field('layerHint').textContent=q?(spread?'Использовано ускорение свободного падения 9,81 м/с².':'Введите площадь укладки для расчёта общего веса.'):'Введите положительные толщину и плотность слоя.';
+}
+document.querySelectorAll('input').forEach(el=>el.addEventListener('input',compute));
+field('reset').onclick=()=>{document.querySelectorAll('input').forEach(el=>el.value=el.defaultValue);compute()};compute();
+</script></body></html>

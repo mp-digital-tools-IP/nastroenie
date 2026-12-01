@@ -49,11 +49,40 @@ function archRecord(parts, data){
  const group=new THREE.Group();parts.forEach(m=>group.add(m));
  return BIM.add({id:'AR-'+String(++elementCounter).padStart(3,'0'),room:'',...data,object:group});
 }
+const loggiaFrame=new THREE.MeshStandardMaterial({name:'Рама остекления лоджии',color:0x45443f,roughness:.48,metalness:.22});
+const loggiaGlass=new THREE.MeshPhysicalMaterial({name:'Остекление лоджии',color:0xc2d5d9,roughness:.09,transparent:true,opacity:.115,side:THREE.DoubleSide,depthWrite:false});
+function glazedUnit(x,z,X,Z,low,top,middle=false,transom=0){
+ const result=new THREE.Group(),width=Math.hypot(X-x,Z-z)*unit,h=top-low,rail=.033;
+ result.position.set(((x+X)/2-450)*unit,0,((z+Z)/2-550)*unit);
+ result.rotation.y=Math.atan2(-(Z-z),X-x);
+ function panel(px,y,w,H,d,mat){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,H,d),mat);
+  m.position.set(px,y,0);m.receiveShadow=true;result.add(m);
+ }
+ panel(0,(low+top)/2,width-rail*2,h-rail*2,.009,loggiaGlass);
+ for(const sign of [-1,1])panel(sign*(width-rail)/2,(low+top)/2,rail,h,.062,loggiaFrame);
+ for(const y of [low+rail/2,top-rail/2])panel(0,y,width,rail,.063,loggiaFrame);
+ if(middle)panel(0,(low+top)/2,rail*1.35,h-rail*2,.061,loggiaFrame);
+ if(transom)panel(0,low+transom,width-rail*2,.104,.063,loggiaFrame);
+ return result;
+}
 function segment(x,z,X,Z,f,g=0,t=12,type='wall',spec={}){
  const base=f*upper,H=f?height-upper:upper;
  const a=Math.min(x,X)-(x===X?t/2:0),b=Math.min(z,Z)-(z===Z?t/2:0),c=Math.max(x,X)+(x===X?t/2:0),d=Math.max(z,Z)+(z===Z?t/2:0);
  const parts=[], part=(...args)=>{const m=box(...args);parts.push(m);return m};
- if(type==='window'){
+ if(type==='window'&&spec.detailed){
+  const L=Math.hypot(X-x,Z-z)*unit,from=spec.insetStart||0,to=L-(spec.insetEnd||0);
+  const point=s=>[x+(X-x)*s/L,z+(Z-z)*s/L];
+  const left=point(from),right=point(to),sill=spec.sill,top=spec.top;
+  function masonry(lo,hi,y,h){
+   if(hi-lo<.001||h<.001)return;
+   const [px,pz]=point(lo),[qx,qz]=point(hi);
+   const m=part(x===X?a:Math.min(px,qx),z===Z?b:Math.min(pz,qz),x===X?c:Math.max(px,qx),z===Z?d:Math.max(pz,qz),y,h,0xbab8ad);
+   m.userData.wall=true;
+  }
+  masonry(0,from,base,H);masonry(to,L,base,H);masonry(from,to,base,sill);masonry(from,to,base+top,H-top);
+  parts.push(glazedUnit(...left,...right,base+sill,base+top,spec.middle,spec.transom));
+ }else if(type==='window'){
   const sill=spec.sill??(f?.88:.04),top=spec.top??(f?2.48:2.49);
   if(sill>.001)part(a,b,c,d,base,sill,0xbab8ad);
   part(a,b,c,d,base+top,H-top,0xbab8ad);
@@ -86,7 +115,15 @@ for(const f of [0,1]){
  if(f&&x===392){slab(x,z,X,376,f);slab(x,376,659,Z,f)}else slab(x,z,X,Z,f)
  }
  const perimeter=[[156,596,175,596],[156,596,156,990],[156,990,490,990],[490,990,490,891],[490,891,765,891],[765,646,765,676],[765,752,765,891],[738,646,765,646],[738,284,738,646],[738,284,763,284],[763,122,763,284],[392,122,763,122],[392,122,392,151],[392,292,392,402],[392,541,392,596],[349,596,392,596],[365,346,365,402],[365,541,365,570],[349,570,365,570],[164,570,175,570],[175,570,175,596],[349,570,349,596],[164,452,164,570],[164,452,173,452],[248,452,278,452],[278,346,278,350]];
- for(const p of perimeter)segment(...p,f);
+ // On the upper loggia the 1040 mm pane and its two masonry returns
+ // share the same 1495 mm elevation on drawing 108 (PDF 109).
+ const outerStart=164+.153/unit,outerEnd=outerStart+1.040/unit;
+ for(let p of perimeter){
+  if(f&&p[1]===452&&p[3]===452&&p[2]===173)p=[164,452,outerStart,452];
+  if(f&&p[1]===452&&p[3]===452&&p[0]===248)p=[outerEnd,452,278,452];
+  if(f&&p[0]===278&&p[1]===346&&p[3]===350)p=[278,448,278,452];
+  segment(...p,f);
+ }
  const glazing=[[392,151,392,292],[392,402,392,541],[278,346,365,346],[278,350,278,452],[173,452,248,452]];
  glazing.forEach((p,i)=>{
   const spec={};
@@ -98,9 +135,19 @@ for(const f of [0,1]){
   // The full-height two-part glazing between the hall and the loggia is shown
   // on the finish elevation (PDF 81); the loggia has its own entrance PR-7.
   if(i===1&&f){
-   spec.sill=.025;spec.top=2.445;
-   spec.record={name:'Остекление между холлом и лоджией',source:'Монтажный план 09, развёртка 80 (стр. PDF 81), вид 82 (стр. PDF 83)',pages:[9,81,83],status:'Проектная замена по альбому',
-    note:'В проектном виде остекление до пола, на развёртке габарит 1780 × 2445 мм. Путь на лоджию показан через ПР-7 из мастер-спальни. Исходные и чистовые высоты требуют обмера.'};
+   spec.sill=.025;spec.top=2.445;spec.detailed=true;spec.middle=true;
+   spec.record={name:'Проектное остекление между холлом и лоджией',system:'partition',stage:'partitions',room:'Холл',source:'Демонтаж 07, монтаж 09, развёртки PDF 81 и 110, вид 83',pages:[5,7,9,81,83,110],status:'Проектная замена по альбому',
+    note:'Двухсекционное остекление 1780 × 2445 мм по развёртке. Проход на лоджию через ПР-7 из спальни. Перед заменой подтвердить состояние подоконного участка, допустимость демонтажа и согласование решения.'};
+  }
+  if(f&&i>=2){
+   if(i===2){spec.insetEnd=.085;spec.insetStart=(365-278)*unit-.960-.085}
+   if(i===3){p=[278,346,278,448];spec.insetEnd=(448-346)*unit-1.025}
+   if(i===4)p=[outerStart,452,outerEnd,452];
+   spec.detailed=true;spec.sill=.032;spec.top=height-upper-.075;spec.transom=i===4?1.23:1.10;
+   const wall={2:'3–4',3:'2–3',4:'1–2'}[i],width={2:960,3:1025,4:1040}[i];
+   spec.record={name:'Фасадное остекление лоджии · стена '+wall,room:'Лоджия',pages:[5,7,9,44,109,111],
+    source:'Обмер 05, демонтаж 07, маркировка 44 и развёртка 108 (PDF 109)',status:'Контур по плану, членение по развёртке',
+    note:'Секция шириной '+width+' мм с горизонтальным импостом и нижней филёнкой остекления. На листе 07 наружный контур сохранён. Высоты низа, профиль и заполнение нижней части уточнить по фактическому фасаду.'};
   }
   segment(...p,f,0,5,'window',spec);
  });
@@ -123,6 +170,7 @@ const partitions=[
 // proposed 275 mm enclosure (sheet 08). Keep it out of the new-work volume.
 const stairPier={a:650-.205/(2*unit),b:376,c:650+.205/(2*unit),d:376+.945/unit};
 partitions.forEach((lines,f)=>lines.forEach(p=>{
+ if(f&&p[0]===250&&p[1]===577)p=[181+1.807/unit,577,349,577];
  const stairWall=f===0&&p[0]===650&&p[2]===650;
  const containsPier=stairWall&&p[1]===203;
  const spec=containsPier?{existingPier:stairPier,record:{name:'Проектная перегородка у лестницы с существующим простенком',
@@ -198,7 +246,37 @@ const originalSillGroup=new THREE.Group();originalSillGroup.add(originalSill);
 BIM.add({id:'AR-LOGGIA-SILL',name:'Исходный подоконный участок между холлом и лоджией',kind:'retiredSill',room:'Холл',level:1,
  system:'structure',stage:'existing',ifcClass:'IfcWall',object:originalSillGroup,pages:[5,7,9,81],
  source:'Обмерный план 05, демонтажный план 07 и проектная развёртка на стр. PDF 81',status:'Исходный обмер',
- note:'На обмерном плане указано 945 мм. Проектная замена остекления показана от пола. Факт работ в этом проёме уточнить на месте.'});
+ note:'На обмерном плане около блока указаны отметки низа 945 и 885 мм с разных сторон. Проектная замена остекления показана от пола. Факт работ в этом проёме уточнить на месте.'});
+const originalHallWindow=new THREE.Group();
+originalHallWindow.add(glazedUnit(392,402,392,541,upper+.945,upper+2.445,true),box(389.5,402,394.5,541,upper+2.445,height-upper-2.445,0xbab8ad));
+const originalHall=BIM.add({id:'AR-LOGGIA-HALL-ORIGINAL',name:'Исходное окно между холлом и лоджией',kind:'retiredSill',room:'Холл',level:1,
+ system:'structure',stage:'existing',ifcClass:'IfcWindow',object:originalHallWindow,pages:[5,7],
+ source:'Обмерный план 05 и демонтажный план 07',status:'Исходный обмер',note:'Ширина 1780 мм. На листе 05 к сторонам блока подписаны низ и высота 945 + 1500 мм и 885 + 1620 мм. В действительном объекте требуется обмер.'});
+bounds.push({a:389.5,b:402,c:394.5,d:541,f:1,g:0,id:originalHall.id});
+const bedJamb=181+1.807/unit,originalBedJamb=181+1.817/unit,bedSill=new THREE.Group();
+bedSill.add(box(175,572.5,181,581.5,upper,height-upper,0xbab8ad),box(originalBedJamb,572.5,349,581.5,upper,height-upper,0xbab8ad),
+ box(181,572.5,originalBedJamb,581.5,upper,.950,0xbab8ad),
+ glazedUnit(181,577,originalBedJamb,577,upper+.950,upper+2.450,true),
+ box(181,572.5,originalBedJamb,581.5,upper+2.450,height-upper-2.450,0xbab8ad));
+const oldBedBlock=BIM.add({id:'AR-LOGGIA-BED-ORIGINAL',name:'Исходное окно из спальни в лоджию',room:'Мастер-спальня',level:1,
+ kind:'retiredSill',system:'structure',stage:'existing',ifcClass:'IfcWindow',object:bedSill,pages:[5,7,9,110],
+ source:'Обмер 05 и демонтаж 07',status:'Исходный обмер',note:'Ширина оконного блока 1817 мм. На листе 05 около него указаны низ и высота 950 + 1500 мм и 880 + 1630 мм с разных сторон. Для проектного прохода нужно проверить выполненный демонтаж, конструкцию подоконного участка и допустимость замены.'});
+bounds.push({a:175,b:572.5,c:349,d:581.5,f:1,g:0,id:oldBedBlock.id});
+const bedFixed=new THREE.Group();
+bedFixed.add(glazedUnit(250,577,bedJamb,577,upper+.021,upper+2.445),box(250,572.5,bedJamb,581.5,upper+2.445,height-upper-2.445,0xdcd8d0));
+const fixed=BIM.add({id:'AR-LOGGIA-BED-FIXED',name:'Глухая секция рядом с дверью ПР-7',room:'Лоджия',level:1,
+ system:'partition',stage:'partitions',ifcClass:'IfcWindow',object:bedFixed,pages:[7,9,12,16,110,111],
+ source:'Монтаж 09, проём ПР-7 и развёртка стены 5–6 на стр. PDF 110',status:'Проектная замена',
+ note:'Дверь и глухое остекление образуют блок 1807 × 2445 мм. На монтажном плане на дверную часть отведено 906 мм. Проверить порог, фурнитуру, монтажные зазоры и согласование устройства прохода.'});
+bounds.push({a:250,b:574.5,c:bedJamb,d:579.5,f:1,g:1,id:fixed.id});
+const bedLeaf=new THREE.Group(),leafTip=577-.885/unit;
+bedLeaf.add(glazedUnit(182,577,182,leafTip,upper+.028,upper+2.427),
+ box(183,leafTip+6,186,leafTip+12,upper+1.015,.026,0x423e37));
+const leaf=BIM.add({id:'AR-LOGGIA-BED-DOOR',name:'Открытая остеклённая дверь ПР-7',room:'Лоджия',level:1,
+ system:'partition',stage:'partitions',ifcClass:'IfcDoor',object:bedLeaf,pages:[7,9,12,16,18,110,111],
+ source:'План направления открывания 09, план 16 и развёртка PDF 110',status:'Проектная замена',
+ note:'Створка открыта внутрь лоджии вдоль западной стороны входа. На плане показана дверная часть шириной 906 мм. Полотно, петли и чистый проход подтвердить у поставщика.'});
+bounds.push({a:180,b:leafTip,c:184,d:577,f:1,g:1,id:leaf.id});
 const pierBody=box(stairPier.a,stairPier.b,stairPier.c,stairPier.d,0,upper,0xb3afa5);
 pierBody.userData.wall=true;const pierGroup=new THREE.Group();pierGroup.add(pierBody);
 BIM.add({id:'AR-STAIR-PIER',name:'Железобетонный простенок у лестницы',room:'Межэтажная лестница',level:0,

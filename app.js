@@ -1,5 +1,6 @@
 const tabs={model:'modelTab',schedule:'scheduleTab',photos:'photosTab'};
 function changeTab(tab){
+ if(tab!==state.tab)window.RoomActions?.leave();
  state.tab=tab;movementKey.clear();
  Object.entries(tabs).forEach(([name,id])=>el(id).hidden=name!==tab);
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
@@ -23,12 +24,16 @@ for(const [start,end,title] of [
  [116,118,'Детская спальня · виды']
 ])for(let n=start;n<=end;n++)allPages[n]=title;
 const hosted=location.protocol==='http:'||location.protocol==='https:';
-if(hosted)el('ownerGuide').href='guide/';
+const projectFolder=decodeURIComponent(location.pathname).split('/').includes('03 Модель ремонта');
+if(hosted||!projectFolder){
+ el('ownerGuide').href=hosted?'guide/':'guide/index.html';
+ el('openingNote').href=hosted?'guide/opening/':'guide/opening/index.html'
+}
 function setDoc(n){
  const key='assets/sheets/'+String(n).padStart(2,'0')+'.webp',img=el('sheetImage');
  const url=window.ASSETS[key];img.hidden=!url;el('sheetHint').hidden=!!url;
  if(url){img.src=url;img.alt='Страница '+n+' проекта · '+(allPages[n]||'Лист проекта')}
- el('fullPdf').href=(hosted?'https://github.com/mp-digital-tools-IP/nastroenie/releases/download/drawings-2024/nastroenie-album-2024.pdf':'../'+encodeURIComponent(window.ALBUM_FILE))+'#page='+n;
+ el('fullPdf').href=(hosted||!projectFolder?'https://github.com/mp-digital-tools-IP/nastroenie/releases/download/drawings-2024/nastroenie-album-2024.pdf':'../'+encodeURIComponent(window.ALBUM_FILE))+'#page='+n;
 }
 function showSheets(pages){
  const list=el('docSelect');list.replaceChildren();const ordered=[...new Set([...pages,...Object.keys(allPages).map(Number)])];
@@ -41,6 +46,7 @@ el('layoutSheets').onclick=()=>showSheets(layoutEntry().pages);
 function layoutPhotoIndex(){return photoCatalog.findIndex(p=>p.id===(state.layout==='open'?'living':state.layout))}
 function setLayout(id,focusLiving=true){
  if(!LivingLayouts.entries.some(item=>item.id===id))return;
+ if(id!==state.layout)window.RoomActions?.leave();
  state.layout=id;el('layoutSelect').value=id;
  const link=document.querySelector('.fileActions a');
  const file={open:'Модель квартиры.ifc',guest:'Квартира с гостевой зоной.ifc',nursery:'Квартира с детской зоной.ifc'}[id];
@@ -122,6 +128,7 @@ el('compareStairs').onclick=()=>{
   img.src=window.ASSETS['assets/overlays/'+key+'.png'];img.alt=caption;cap.textContent=caption;fig.append(img,cap);row.append(fig)
  }
  container.append(row);
+ const calc=document.createElement('a');calc.href=el('openingNote').href;calc.target='_blank';calc.rel='noopener';calc.textContent='Расчёт нагрузок и документы дома ↗';container.append(calc,document.createElement('br'));
  const file=document.createElement('a');file.href='Передача/Проём лестницы — лист обмера.pdf';file.target='_blank';file.rel='noopener';file.textContent='Открыть лист обмера для печати ↗';container.append(file);
 };
 function stairView(index){
@@ -232,6 +239,8 @@ function stationStart(){
  const requested=params.get('phase');if(phases.some(p=>p.id===requested))applyPhase(requested);
  if(['walk','plan','orbit'].includes(params.get('view')))setView(params.get('view'));
  if(params.has('room')&&/^\d+$/.test(params.get('room'))&&roomTable[Number(params.get('room'))])goToRoom(Number(params.get('room')));
+ if(params.get('place')==='cocoon')RoomActions.approach('fit-terrace-planter');
+ if(params.get('place')==='desk')RoomActions.approach('fit-study-laptop');
  if(params.get('tab')==='photos'){
   const i=photoCatalog.findIndex(p=>p.id===params.get('photo')&&photoForLayout(p));
   state.photo=i<0?layoutPhotoIndex():i;changeTab('photos')

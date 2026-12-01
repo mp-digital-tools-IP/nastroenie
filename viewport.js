@@ -92,9 +92,10 @@ function updateVisibility(){
  }
  if(state.selected&&!BIM.byId.get(state.selected)?.object.visible)selectRecord(null);
  else if(state.selected)selectedBox.box.setFromObject(BIM.byId.get(state.selected).object);
- needsFrame=true;syncUI()
+ window.RoomActions?.sync();needsFrame=true;syncUI()
 }
 function applyPhase(id,chooseView=true){
+ window.RoomActions?.leave();
  state.phase=id;state.revealId=null;state.custom=false;state.systems=preset(id);
  state.xray=engStages.includes(id);
  if(id==='existing'){state.xray=false;if(player.feet>.02&&player.feet<upper-.02)jumpRoom(0)}
@@ -111,6 +112,7 @@ function applyPhase(id,chooseView=true){
 function setStair(id){state.stair=id;window.StairStudy?.select(id);if(player.feet>0&&player.feet<upper)jumpRoom(0);selectRecord(null);updateVisibility()}
 function syncUI(){
  const p=phase();el('stageName').textContent=p.short;
+ el('openingNote').hidden=!['existing','stairs'].includes(p.id);
  el('stageStatus').textContent=state.custom?'Ручной состав слоёв':p.id==='existing'?'По описанию владельца':'Проектируемое состояние';
  el('contextTitle').textContent=p.lead;
  const room=state.view==='walk'?state.room:state.focusRoom;
@@ -125,7 +127,7 @@ function syncUI(){
  document.querySelectorAll('[data-phase]').forEach(b=>{b.classList.toggle('active',b.dataset.phase===p.id);b.setAttribute('aria-pressed',b.dataset.phase===p.id)});
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===state.view));
  document.querySelectorAll('[data-system]').forEach(c=>{c.checked=state.systems.has(c.dataset.system);c.disabled=c.dataset.system!=='structure'&&state.phase==='existing'});
- el('cumulative').checked=!!state.cumulative;el('cumulative').disabled=state.phase==='existing';el('xray').checked=state.xray;el('floorSelect').value=state.floor;el('walkpad').hidden=state.view!=='walk';
+ el('cumulative').checked=!!state.cumulative;el('cumulative').disabled=state.phase==='existing';el('xray').checked=state.xray;el('floorSelect').value=state.floor;el('walkpad').hidden=state.view!=='walk'||!!window.RoomActions?.seated;
  el('roomSelect').value=state.view==='walk'?state.room:(state.focusRoom??'');
  el('zoomTools').hidden=state.view==='walk';el('traceBtn').hidden=state.view!=='plan';el('traceBtn').classList.toggle('on',!!state.trace&&state.view==='plan');el('measureBtn').hidden=state.view!=='plan';el('measureBtn').classList.toggle('on',state.measure);renderer.domElement.classList.toggle('measure',state.measure);
  el('stairsBar').hidden=p.id!=='stairs';el('stairSelect').value=state.stair;
@@ -152,28 +154,35 @@ function goToRoom(i){
  updateVisibility()
 }
 function setView(view,update=true){
+ window.RoomActions?.leave();
  state.view=view;state.revealId=null;clearMeasure();fitFloor();selectRecord(null);
  if(view==='walk'&&Math.abs(player.feet-state.floor*upper)>.32)jumpRoom(state.floor?6:0);
  if(update)updateVisibility()
 }
 function jumpRoom(i){
  const r=roomTable[i];if(!r)return;
+ window.RoomActions?.leave();
  const [,f,,x,z,tx,tz]=r;state.room=i;state.floor=f;player.x=x;player.z=z;player.feet=f*upper;player.eye=1.60;
  player.yaw=Math.atan2(-(tx-x),-(tz-z));player.pitch=-.035;el('roomSelect').value=i;el('floorSelect').value=f;needsFrame=true
 }
-function setFloor(v){state.floor=v;if(state.view==='walk')jumpRoom(v?6:0);else fitFloor();clearMeasure();selectRecord(null);updateVisibility()}
+function setFloor(v){window.RoomActions?.leave();state.floor=v;if(state.view==='walk')jumpRoom(v?6:0);else fitFloor();clearMeasure();selectRecord(null);updateVisibility()}
 function stairOn(){return state.phase!=='existing'&&state.systems.has('stair')&&state.stair!=='none'}
+function onSlab(f,x,z){return floors[f].some(([a,b,c,d])=>x>=a&&x<=c&&z>=b&&z<=d)}
+function positionBlocked(f,x,z,padding=7,ignore=null){
+ const blocked=w=>w.f===f&&(!ignore||w.id!==ignore)&&layoutVisible(w)&&layoutVisible(BIM.byId.get(w.id))&&x>w.a-padding&&x<w.c+padding&&z>w.b-padding&&z<w.d+padding;
+ return bounds.some(w=>(w.g===0||w.g===1&&state.systems.has('partition'))&&BIM.byId.get(w.id)?.object.visible!==false&&blocked(w))||
+   state.systems.has('interior')&&(window.interiorObstacles||[]).some(blocked)
+}
 function move(nx,nz){
- const contains=(f)=>floors[f].some(([a,b,c,d])=>nx>=a&&nx<=c&&nz>=b&&nz<=d);
+ if(window.RoomActions?.seated)return;
+ const contains=(f)=>onSlab(f,nx,nz);
  const current=player.feet>upper-.11?1:0;
  const tread=stairOn()?StairStudy.treadAt(nx,nz):null;
  const next=current===1&&contains(1)?upper:tread?tread.top:current*upper;
  if(Math.abs(next-player.feet)>.28||(!tread&&!contains(current)))return;
  if(stairOn()&&StairStudy.blocksMove(player.x,player.z,nx,nz,player.feet,next))return;
  const wallLevel=next>upper-.26?1:0;
- const blocked=w=>w.f===wallLevel&&layoutVisible(w)&&layoutVisible(BIM.byId.get(w.id))&&nx>w.a-7&&nx<w.c+7&&nz>w.b-7&&nz<w.d+7;
- if(bounds.some(w=>(w.g===0||w.g===1&&state.systems.has('partition'))&&blocked(w)))return;
- if(state.systems.has('interior')&&(window.interiorObstacles||[]).some(blocked))return;
+ if(positionBlocked(wallLevel,nx,nz))return;
  player.x=nx;player.z=nz;player.feet=next;const newFloor=next>upper/2?1:0;
  if(newFloor!==state.floor){state.floor=newFloor;el('floorSelect').value=newFloor}
  needsFrame=true
@@ -208,6 +217,7 @@ function tick(time){
    move(player.x+(-Math.sin(player.yaw)*forward+Math.cos(player.yaw)*side)*speed,player.z);
    move(player.x,player.z+(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)*speed)
   }
+  window.RoomActions?.tick(dt);
   if(needsFrame&&viewport.clientWidth)render()
  }
  requestAnimationFrame(tick)
@@ -269,6 +279,8 @@ window.addEventListener('keydown',e=>{
  if(state.tab!=='model'||document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();movementKey.add(e.code)}
  if(e.code==='Escape'){selectRecord(null);el('layerMenu').hidden=true;clearMeasure();syncUI()}
+ if(e.code==='Escape')window.RoomActions?.leave();
+ if(e.code==='KeyE'&&!e.repeat&&window.RoomActions?.primary())e.preventDefault()
 });window.addEventListener('keyup',e=>movementKey.delete(e.code));window.addEventListener('blur',()=>movementKey.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);movementKey.add(b.dataset.key)};b.onlostpointercapture=()=>movementKey.delete(b.dataset.key)});
 

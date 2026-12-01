@@ -26,6 +26,10 @@ const photoCatalog=[
  {id:'bath',name:'Ванная и вход в парную',room:7,page:91,from:[656,631],to:[701,839],eye:1.55,pitch:-.10,lens:18},
  {id:'entry-shower',name:'Санузел первого этажа',room:2,page:53,from:[642,756],to:[520,766],eye:1.27,pitch:-.11,lens:14,aspect:1},
  {id:'suite-shower',name:'Душевая в мастер-спальне',room:10,page:104,from:[397,856],to:[418,965],eye:1.25,pitch:-.08,lens:14,aspect:1},
- {id:'sauna',name:'Парная',room:8,page:94,refIsSheet:true,from:[605,778],to:[525,708],eye:1.43,pitch:-.24,lens:17}
+ {id:'sauna',name:'Парная',room:8,page:94,refIsSheet:true,from:[605,778],to:[525,708],eye:1.43,pitch:-.24,lens:17},
+ {id:'loggia',name:'Лоджия · кресло-кокон',room:12,page:111,from:[274,565],to:[303,441],eye:1.16,pitch:-.165,lens:15.5},
+ {id:'upstairs-hall',name:'Холл · стол и потолок над лестницей',room:6,page:85,from:[416,416],to:[563,522],eye:1.46,pitch:0,lens:15},
+ {id:'kitchen-relief',name:'Кухня · скала у острова',room:4,page:61,from:[429,771],to:[163,767],eye:1.42,pitch:-.03,lens:18},
+ {id:'entry-console',name:'Прихожая · тумба и пуф',room:0,page:47,from:[671,739],to:[748,669],eye:1.37,pitch:-.15,lens:15,aspect:1}
 ];
 

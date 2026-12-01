@@ -31,7 +31,8 @@
     darkOak:[0x706556,.55,0,'oak',.88,.012],
     splash:[0xffffff,.41,.035,'splash',.38,.006], marble:[0xffffff,.38,.04,'emperador',.44,.009], ivory:[0xffffff,.34,.04,'ivory',.55,.018],
     cliff:[0xfff9e7,.92,0,'cliff',.82,.052], greige:[0xfffaf1,.91,0,'greige',.72,.025],
-    ripple:[0xc4c8c9,.20,.71,'ripple',.61,.011],
+    ripple:[0xd0d2d3,.19,.73,'ripple',.61,.004],
+    entryPlaster:[0x57524b,.92,0,'greige',2.2,.007], entryLacquer:[0x353432,.42,.04],
     washStone:[0xfffaf0,.54,.015,'wash-limestone',.85,.004],
     suiteStone:[0xfdf9ee,.52,.025,'suite-stone',.70,.006],
     graphite:[0xd1c6b9,.78,.06,'slate',.88,.027], onyx:[0xffffff,.27,.07,'onyx',.59,.015],
@@ -181,6 +182,10 @@
   }
   // Static geometry is merged per material per BIM record, preserving room-level picking.
   function register(p){
+    // Keep an articulated part in its own local frame while static fittings
+    // are batched by material. Picking and exports still use the same record.
+    const moving=p.children.filter(child=>child.userData.articulated);
+    for(const child of moving)p.remove(child);
     p.updateMatrixWorld(true);
     const inverse=p.matrixWorld.clone().invert(),bins=new Map();
     p.traverse(m=>{
@@ -205,6 +210,9 @@
       g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));
       g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setIndex(b.idx);g.computeBoundingSphere();
       const mesh=new T.Mesh(g,b.mat);mesh.renderOrder=b.order;if(b.mat.isMeshBasicMaterial&&b.mat.transparent)mesh.userData.noPhysicalRender=true;mesh.receiveShadow=true;mesh.castShadow=!b.mat.transparent&&p.userData.record.stage==='interior';p.add(mesh);
+    }
+    for(const child of moving){
+      p.add(child);child.traverse(m=>{if(m.isMesh){m.receiveShadow=true;m.castShadow=!m.material.transparent}});
     }
     const record=p.userData.record;
     const pages=record.pages || (record.source.startsWith('Планы полов')?[27,28]:[...new Set((record.source.split('·')[0].match(/[0-9]+/g)||[]).map(Number))].filter(n=>n>=1&&n<=118));
@@ -453,37 +461,61 @@
     object(group,new T.TubeGeometry(new T.CatmullRomCurve3(rim,true),60,.0028,6,true),fabric==='ivoryFabric'?'beige':fabric);
     return group;
   }
-  function leafPlant(p,h=1.35){
-    const potTop=h*.25;
-    vessel(p,0,0,0,[[.001,0],[.17,0],[.218,.04],[.217,potTop-.025],[.211,potTop],[.197,potTop],[.19,potTop-.03]],'graphite');
-    cylinder(p,0,potTop-.018,0,.193,.187,.018,'soil');
-    const positions=[],uv=[],inds=[],materials=[
-      new T.MeshStandardMaterial({color:0x52623e,roughness:.77,side:T.DoubleSide}),
-      new T.MeshStandardMaterial({color:0x38452e,roughness:.73,side:T.DoubleSide})
-    ];
+  function leafPlant(p,h=1.35,radius=.40,potRadius=.20,form='palm'){
+    const potTop=form==='grass'?h*.42:h*.28;
+    vessel(p,0,0,0,[[.001,0],[potRadius*.68,0],[potRadius*.86,potTop*.13],[potRadius,potTop*.67],
+      [potRadius*.99,potTop-.012],[potRadius*.96,potTop],[potRadius*.90,potTop],[potRadius*.88,potTop-.026]],'graphite');
+    cylinder(p,0,potTop-.018,0,potRadius*.90,potRadius*.87,.018,'soil');
+    const foliage=new T.Group(),foliageParts=Array.from({length:3},()=>({positions:[],uv:[],inds:[]}));
+    let leafNumber=0,reach=.01;
     function leaflet(a,b,c,w){
-      const start=positions.length/3;
-      const sx=c[0]-a[0],sz=c[2]-a[2],len=Math.hypot(sx,sz)||1;
-      const dx=-sz/len*w,dz=sx/len*w;
-      positions.push(...a,b[0]+dx,b[1],b[2]+dz,b[0],b[1]+w*.48,b[2],b[0]-dx,b[1],b[2]-dz,...c);
-      uv.push(0,.5,.48,1,.48,.5,.48,0,1,.5);
-      inds.push(start,start+1,start+2,start,start+2,start+3,start+1,start+4,start+2,start+2,start+4,start+3);
-    }
-    for(let i=0;i<13;i++){
-      const a=i*2.40,tall=h*(.47+.48*random()),len=h*(.21+.28*random()),ax=Math.cos(a),az=Math.sin(a);
-      const pos=t=>[ax*(.05+len*t*t),potTop+tall*Math.sin(t*1.79),az*(.05+len*t*t)];
-      arc(p,[pos(0),pos(.33),pos(.7),pos(1)],.004,'darkOak',10);
-      for(let j=2;j<=12;j++){
-        const t=j/13,m=pos(t),k=(.09+.12*Math.sin(t*3.0))*(1-.43*t)*h;
-        for(const sign of [-1,1]){
-          const dx=sign*(-az),dz=sign*ax;
-          const tip=[m[0]+dx*k+ax*.085,m[1]+.027+(.35-t)*.082,m[2]+dz*k+az*.085];
-          leaflet(m,[(m[0]+tip[0])/2,m[1]+.047,(m[2]+tip[2])/2],tip,.012+.004*random());
+      const {positions,uv,inds}=foliageParts[leafNumber++%3],start=positions.length/3;
+      const dx=c[0]-a[0],dz=c[2]-a[2],L=Math.hypot(dx,dz)||1;
+      const steps=form==='broadleaf'?8:5;
+      for(let j=0;j<=steps;j++){
+        const t=j/steps,v=1-t;
+        const x=v*v*a[0]+2*v*t*b[0]+t*t*c[0],y=v*v*a[1]+2*v*t*b[1]+t*t*c[1],z=v*v*a[2]+2*v*t*b[2]+t*t*c[2];
+        const width=w*Math.pow(Math.sin(t*Math.PI),.78)*(.76+.30*t);
+        for(const lane of [-1,0,1]){
+          const xx=x-lane*width*dz/L,zz=z+lane*width*dx/L;
+          positions.push(xx,y-Math.abs(lane)*width*.36,zz);uv.push(t,(lane+1)/2);
+          reach=Math.max(reach,Math.hypot(xx,zz));
+        }
+        if(j<steps){
+          const k=start+j*3;inds.push(k,k+1,k+3,k+3,k+1,k+4,k+1,k+2,k+4,k+4,k+2,k+5);
         }
       }
     }
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(inds);g.computeVertexNormals();
-    object(p,g,materials[0]);shadow(p,.73,.73);
+    if(form==='grass'){
+      for(let i=0;i<48;i++){
+        const a=i*2.40,dist=radius*(.29+.70*random()),rise=(h-potTop)*(.47+.53*random());
+        const x=Math.cos(a),z=Math.sin(a);
+        leaflet([x*.03,potTop-.014,z*.03],[x*dist*.48,potTop+rise*.78,z*dist*.48],
+          [x*dist,potTop+rise,z*dist],.010+.006*random());
+      }
+    }else{
+      const broad=form==='broadleaf',branches=broad?9:13;
+      for(let i=0;i<branches;i++){
+        const a=i*2.40,tall=(h-potTop)*(.53+.45*random()),len=radius*(.43+.58*random()),ax=Math.cos(a),az=Math.sin(a);
+        const pos=t=>[ax*(.025+len*t*t),potTop+tall*Math.sin(t*1.72),az*(.025+len*t*t)];
+        arc(foliage,[pos(0),pos(.33),pos(.7),pos(1)],broad?.006:.0038,'darkOak',10);
+        for(let j=2;j<=(broad?7:12);j++){
+          const t=j/(broad?8:13),m=pos(t),k=(.13+.14*Math.sin(t*3.0))*(1-.43*t)*h;
+          for(const sign of [-1,1]){
+            const tip=[m[0]-sign*az*k+ax*.055,m[1]+.019+(.40-t)*.085,m[2]+sign*ax*k+az*.055];
+            leaflet(m,[(m[0]+tip[0])/2,m[1]+(broad?.054:.032),(m[2]+tip[2])/2],tip,broad?.032+.022*random():.010+.005*random());
+          }
+        }
+      }
+    }
+    // Fit the real crown as well as the pot to the clear space on the plan.
+    const palette={grass:[0x657740,0x76864b,0x506736],broadleaf:[0x415e38,0x527043,0x354e31],palm:[0x51683c,0x627749,0x455b35]}[form];
+    foliageParts.forEach(({positions,uv,inds},i)=>{
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(inds);g.computeVertexNormals();
+      const leaves=new T.MeshStandardMaterial({name:'Листва · '+(i+1),color:palette[i],roughness:.74,side:T.DoubleSide});object(foliage,g,leaves);
+    });
+    const shrink=Math.min(1,radius/reach);
+    foliage.scale.set(shrink,1,shrink);p.add(foliage);shadow(p,potRadius*2.45,potRadius*2.45);
   }
   function lampPendant(p,x,z,last=1.05){
     cylinder(p,x,2.638,z,.054,.054,.024,'bronze');bar(p,[x,2.63,z],[x,last+.19,z],.0026,'ink');
@@ -682,21 +714,47 @@
   drapes('child-window','Детская спальня',1,396,221,Math.PI/2,1.88,'Стр. PDF 116–118');
   drapes('dining-window','Кухня-столовая',0,212,456,0,.98,'Стр. PDF 63');
   drapes('dining-corner','Кухня-столовая',0,282,401,Math.PI/2,1.34,'Стр. PDF 63');
-  // The rough relief has a cut perimeter as seen over the island in sheet 61.
+  // Elevation 3–4 is read from the sink corner towards the dining room.
   {
-    const p=item('kitchen-rock','Рельефная стена напротив острова','Кухня-столовая',0,163,801,Math.PI/2,
-      'Стр. PDF 61–63','Форма кромки и рельеф переданы по интерьерному виду. Основание, массу и технологию крепления выбрать после согласования образца.','finishes');
-    const W=4.45,H=2.63,vs=[],uv=[],ind=[],nx=75,ny=30;
-    for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
-      const u=i/nx,v=j/ny;
-      const bottom=.14+(2.49)*(.51+.49*Math.tanh((u-.47)*3.4))+.085*Math.sin(15*u)+.026*Math.sin(67*u);
-      const localH=bottom+(H-bottom)*v;
-      vs.push((u-.5)*W,localH,.020+.015*Math.sin(u*59+v*4+.7*Math.sin(u*50-v*13))+.008*Math.sin(v*37+u*99));
-      uv.push(u*2.3,localH*.87);
-      if(i<nx&&j<ny){const a=j*(nx+1)+i;ind.push(a,a+1,a+nx+1,a+1,a+nx+2,a+nx+1)}
+    const p=item('kitchen-rock','Кухня · рельефная стена напротив острова','Кухня-столовая',0,162.06,793,Math.PI/2,
+      'Страницы PDF 21, 43, 56, 61','Стена 3–4 длиной 5148 мм. От острова видно, как скала начинается у потолка в 899 мм от угла у мойки и спускается вправо до пола за 871 мм до торца у столовой. В легенде указан Laparet Diona Карвинг 600 × 1200 мм, на виде — объёмный рельеф. Радиатор у скалы показан на развёртке и визуализации, план отопления указывает другой простенок. Согласовать прибор, образец отделки, вес, крепление и чистовую высоту до заказа.','finishes');
+    Object.assign(p.userData.record,{pages:[21,43,56,61],status:'Контур по развёртке, фактура по визуализации'});
+    const W=5.148,H=levelHeight[0]-.034,vertices=[],uv=[],indices=[],columns=34,stride=columns+2;
+    // Digitised bends of the exposed rock edge in metres from the left corner.
+    // Sampling by height preserves the two overhanging notches in the drawing.
+    const edge=[[0,W-.871],[.1556,3.776],[.2653,3.829],[.4796,3.417],[.6378,2.369],
+      [.7347,2.135],[.8316,1.461],[.8571,1.805],[.8980,1.341],[1,.899]];
+    const rows=[];
+    for(let j=1;j<edge.length;j++){
+      const [a,x0]=edge[j-1],[b,x1]=edge[j],steps=Math.ceil((b-a)*H/.076);
+      for(let k=0;k<steps;k++){
+        const t=k/steps,y=H*(a+(b-a)*t);
+        const grain=.012*Math.sin(Math.PI*t)*Math.sin(43*y+.6*Math.sin(24*y));
+        rows.push([y,x0+(x1-x0)*t+grain]);
+      }
     }
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ind);g.computeVertexNormals();object(p,g,'cliff');
-    boxAt(p,0,H+.015,.012,W,.013,.016,'strip');wash(p,0,H+.014,.063,W,.55);
+    rows.push([H,edge[edge.length-1][1]]);
+    // The projected wall footprint lies inside the uninterrupted stone in
+    // the album photograph, clear of the hood, radiator and furniture.
+    for(const [j,[y,left]] of rows.entries()){
+      const imageY=475-271*y/H;
+      vertices.push(left-W/2,y,0);uv.push((239+86*left)/800,1-imageY/800);
+      for(let i=0;i<=columns;i++){
+        const x=left+(W-left)*i/columns;
+        const depth=.031+.010*Math.sin(13*x+8*y+1.4*Math.sin(5*x-3*y))+.007*Math.cos(23*x-4*y)*Math.sin(17*y+8*x);
+        vertices.push(x-W/2,y,depth);uv.push((239+86*x)/800,1-imageY/800);
+      }
+      if(j===0)continue;
+      for(let i=0;i<stride-1;i++){
+        const a=(j-1)*stride+i;indices.push(a,a+1,a+stride,a+1,a+stride+1,a+stride);
+      }
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
+    const photograph='assets/references/61.jpg',texture=textureLoader.load(window.ASSETS?.[photograph]||photograph);
+    texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    const reliefMat=new T.MeshStandardMaterial({color:0xfffdf7,map:texture,bumpMap:texture,bumpScale:.013,roughness:.92});
+    object(p,g,reliefMat).userData.keepUV=true;
+    boxAt(p,0,H-.008,.057,W-.13,.008,.007,'strip');wash(p,0,H-.015,.060,W-.13,.44);
   }
   function track(p,a,b,y,positions){
     bar(p,[a[0],y,a[1]],[b[0],y,b[1]],.010,'ink');
@@ -719,18 +777,46 @@
     track(p,[-w/2,-d/2],[w/2,-d/2],y,[]);track(p,[-w/2,d/2],[w/2,d/2],y,[]);
   }
   {
-    const p=item('entry-cladding','Тёмная каменная облицовка у входа','Прихожая',0,757,713,-Math.PI/2,'Стр. PDF 45–48','Дверной проём сохранён по плану 08. Тёмная облицовка, тумба и пуф заданы интерьерными видами.','finishes');
-    boxAt(p,0,1.21,.004,.917,2.12,.014,'graphite',.003);
-    for(const x of [-.488,.488])boxAt(p,x,1.115,.015,.048,2.18,.032,'ink');
-    boxAt(p,0,2.224,.015,1.02,.053,.041,'ink');
-    boxAt(p,.287,1.195,.025,.021,1.49,.020,'brass',.003);
-    boxAt(p,0,2.475,.003,1.79,.406,.028,'graphite');
-    for(const x of [-.711,.711])boxAt(p,x,1.122,0,.403,2.244,.034,'graphite');
-    boxAt(p,0,2.665,.029,1.79,.009,.012,'strip');wash(p,0,2.662,.044,1.77,.50);
-    const hall=item('entry-seat','Пуф и консоль прихожей','Прихожая',0,703,750,Math.PI,'Стр. PDF 45–48','Пуф с тканевой обивкой и лаконичная подвесная консоль по визуализации прихожей.');
-    shadow(hall,.62,.59);vessel(hall,0,0,0,[[.001,.015],[.156,.015],[.204,.067],[.224,.177],[.215,.312],[.176,.367],[.088,.389],[.001,.390]],'beige');
-    for(const v of [-1,1])bar(hall,[v*.177,.010,.031],[v*.181,.148,.032],.012,'ink');
-    boxAt(hall,-.266,.793,.156,.386,.151,.144,'ink',.009);pottery(hall,-.239,.875,.157,.31,'ivory');
+    const p=item('entry-cladding','Прихожая · отделка входной двери и уступа','Прихожая',0,759,714,-Math.PI/2,
+      'Страницы PDF 8, 14, 43, 45, 47','Проём ПР-1 показан закрытым со стороны квартиры. Тёмная декоративная штукатурка типа 1 огибает уступ слева, если смотреть из прихожей на входную дверь. Длина его граней по развёртке 497 и 355 мм. Расположение светильника и отделка полотна — по интерьерному виду.','finishes');
+    p.userData.record.pages=[8,14,43,45,47];
+    const h=levelHeight[0]-.034, doorW=76*unit, left=(652-714)*unit, right=(761.5-714)*unit;
+    const reentrant=(759-732)*unit, panelDepth=.012;
+    boxAt(p,0,1.015,-.004,doorW-.074,2.03,.026,'graphite',.003);
+    for(const s of [-1,1])boxAt(p,s*(doorW/2-.022),1.037,.018,.044,2.074,.039,'ink');
+    boxAt(p,0,2.052,.018,doorW,.044,.039,'ink');
+    boxAt(p,-.265,1.045,.013,.028,1.49,.010,'trim',.003);
+    for(const y of [.91,1.05]){const lock=cylinder(p,-.343,y,.027,.014,.014,.014,'chrome');lock.rotation.x=Math.PI/2}
+    for(const [a,b] of [[left,-doorW/2],[doorW/2,right]])boxAt(p,(a+b)/2,h/2,panelDepth/2,b-a,h,panelDepth,'entryPlaster');
+    boxAt(p,0,(h+2.074)/2,panelDepth/2,doorW,h-2.074,panelDepth,'entryPlaster');
+    boxAt(p,left+panelDepth/2,h/2,reentrant/2,panelDepth,h,reentrant,'entryPlaster');
+    boxAt(p,left-.497/2,h/2,reentrant+panelDepth/2,.497,h,panelDepth,'entryPlaster');
+    boxAt(p,(left+right)/2,h-.010,.024,right-left,.010,.008,'strip');
+    wash(p,(left+right)/2,h-.017,.026,right-left,.38);
+    const lampZ=reentrant*.51;
+    boxAt(p,left+.024,2.330,lampZ,.024,.094,.069,'ink',.006);
+    bar(p,[left+.027,2.330,lampZ],[left+.150,2.330,lampZ],.008,'ink');
+    bar(p,[left+.150,2.330,lampZ],[left+.150,2.170,lampZ],.0035,'ink');
+    cylinder(p,left+.150,2.160,lampZ,.021,.023,.035,'brass');
+    ball(p,left+.150,2.127,lampZ,.021,.025,.021,'lamp');
+    const shade=new T.MeshStandardMaterial({color:0xe4ddca,roughness:.075,metalness:.19,transparent:true,opacity:.15,depthWrite:false});
+    ball(p,left+.150,2.086,lampZ,.093,.092,.093,shade);
+    // The drawer front faces the room. Its back bears on the entrance wall,
+    // and its left side meets the 355 mm return shown in elevation 2–3.
+    const cabinet=item('entry-console','Прихожая · подвесная тумба у входной двери','Прихожая',0,759-panelDepth/unit,652+(panelDepth+.150)/unit,-Math.PI/2,
+      'Страницы PDF 14, 43, 45, 46, 47','300 × 355 × 300 мм. Низ на 650 мм, столешница на 950 мм от чистого пола. Два выдвижных фасада по 142 мм, столешница 16 мм под дуб Сакраменто коричневый H1142 ST36, фасады NCS S 8500-N. На листе 45 предусмотрены металлические закладные. Высоту зафиксировать от чистого пола, узел закладной согласовать с мебельщиком до отделки.');
+    Object.assign(cabinet.userData.record,{pages:[14,43,45,46,47],status:'Габариты и установка по развёртке и заказной позиции'});
+    boxAt(cabinet,0,.792,.174,.300,.284,.348,'entryLacquer');
+    for(const y of [.721,.863])boxAt(cabinet,0,y,.348,.298,.140,.014,'entryLacquer');
+    boxAt(cabinet,0,.942,.1775,.300,.016,.355,'darkOak',.0018);
+    cylinder(cabinet,.033,.974,.187,.021,.023,.047,'smoked');
+    for(let i=0;i<5;i++)bar(cabinet,[.033,.994,.187],[.033+Math.cos(i*2.39)*.043,1.116+.012*Math.sin(i),.187+Math.sin(i*2.39)*.026],.0016,'walnut');
+    wetObstacle(cabinet,0,.1775,.300,.355);
+    const hall=item('entry-seat','Прихожая · мягкий пуф у уступа','Прихожая',0,714,632,0,'Страницы PDF 14, 47, 48','Пуф стоит на полу перед наружным углом уступа. Положение по мебельному плану, округлая форма обивки и короткие тёмные опоры — по визуализации.');
+    hall.userData.record.pages=[14,47,48];
+    shadow(hall,.56,.55);vessel(hall,0,0,0,[[.001,.057],[.156,.059],[.204,.090],[.222,.177],[.216,.304],[.178,.366],[.088,.388],[.001,.390]],'beige');
+    for(const a of [-.25,1.84,3.94])bar(hall,[Math.cos(a)*.190,.007,Math.sin(a)*.190],[Math.cos(a)*.206,.143,Math.sin(a)*.206],.011,'ink');
+    obstacle(hall,.44,.44);
   }
   function wallPanel(p,w,h,material,light){
     boxAt(p,0,h/2,0,w,h,.022,material,.003);
@@ -1042,41 +1128,156 @@
     framedPane(front,halfGap*Math.sin(swing),-halfGap+halfGap*Math.cos(swing),halfGap*2,2.125,swing-Math.PI/2,saunaGlass,'bronze',.04,true);
   }
   {
-    const p=at('study','Кабинет в холле · стол и кресло','Холл',1,325.8,365.5,.50,'Стр. PDF 16, 80–87','Стол поставлен по диагонали от лоджии к входу в спальню. Размер и направление длинной стороны считаны с плана, открытые полки сверены с интерьерными видами.');
-    boxAt(p,0,.753,0,.72,.054,1.37,'walnut',.024);
-    deskFeet(p,.72,1.36,.73);chair(nested(p,.498,0,-.07,Math.PI/2),.45,'ivoryFabric');
-    const laptop=nested(p,0,.785,.12,-Math.PI/2);
-    boxAt(laptop,0,.007,0,.310,.014,.210,'chrome',.006);
-    const display=boxAt(laptop,0,.108,-.120,.308,.205,.010,'ink',.006);display.rotation.x=-.18;
+    const p=at('study','Кабинет в холле · стол и кресло','Холл',1,325.8,365.5,.50,'Стр. PDF 16, 18, 20, 83–85','Поз. 23–24. Стол Newton 1400 × 600 мм по размерному плану. Стул с восточной стороны обращён к столу и остеклению лоджии.');
+    p.userData.record.pages=[16,18,20,83,84,85];
+    boxAt(p,0,.753,0,.60,.054,1.40,'walnut',.024);
+    deskFeet(p,.60,1.40,.73);chair(nested(p,.498,0,-.07,Math.PI/2),.45,'ivoryFabric');
+    for(let i=0;i<8;i++)wetObstacle(p,0,-.70+(i+.5)*.175,.60,.175);
+    wetObstacle(p,.498,-.07,.46,.50);
     books(p,-.12,.784,-.41,2,true);cup(p,.131,.32,.783);
     shadow(p,1.13,1.67);
-    const panel=item('upper-art','Панно из нержавеющей стали Water Ripple','Холл',1,730,486,-Math.PI/2,'Страницы PDF 80, 86, 87','Сталь WATER RIPPLE 003 SILVER MIRROR, 1670 × 2040 мм по развёртке. Текстура отражений взята из вида альбома. Привязка по длинной стене холла.','finishes');
-    const surface=boxAt(panel,0,1.77,.008,1.67,2.04,.018,'ripple');surface.userData.keepUV=true;
-    for(const s of [-1,1])boxAt(panel,s*.837,1.77,.012,.007,2.04,.020,'bronze');
+    const panel=item('upper-art','Холл · зеркальная сталь на стене и потолке лестницы','Холл',1,731.8,486.8,-Math.PI/2,
+      'Страницы PDF 33, 44, 80, 85, 86, 87','Стена 2–3. Вертикальная часть WATER RIPPLE 003 SILVER MIRROR 1670 × 2040 мм, отступы по 515 мм. Визуализации показывают непрерывный поворот по внутреннему углу на потолок над лестницей и подсвеченные кромки. В модели потолочная часть доходит до границы проёма, около 950 мм. Вылет отдельно не подписан. Фактическую высоту потолка, развёртку листа, стык и способ установки согласовать перед заказом.','finishes');
+    Object.assign(panel.userData.record,{pages:[33,44,80,85,86,87],status:'Стена по размерам, потолочное продолжение по видам'});
+    const sheetW=1.670,sheetH=2.040,returnD=(731.8-659)*unit,face=.018;
+    const top=levelHeight[1]-.034-.014,base=top-sheetH;
+    const wallSteps=34,soffitSteps=15,columns=27,vertices=[],texcoords=[],faces=[];
+    for(let row=0;row<=wallSteps+soffitSteps;row++){
+      const soffit=row>wallSteps,path=soffit?(row-wallSteps)*returnD/soffitSteps:row*sheetH/wallSteps;
+      const terminalDistance=soffit?returnD:sheetH;
+      const bendFade=Math.min(1,path/.065,(terminalDistance-path)/.065);
+      for(let col=0;col<=columns;col++){
+        const u=col/columns,x=(u-.5)*sheetW,s=soffit?sheetH+path:path;
+        const edgeFade=Math.min(1,Math.min(u,1-u)*sheetW/.045)*bendFade;
+        const relief=edgeFade*(.0028*Math.sin(16*x+2.6*Math.sin(5.1*s))+.0021*Math.sin(18*s+3.1*Math.cos(4*x-1.6*s)));
+        vertices.push(x,soffit?top-relief:base+path,soffit?face+path:face+relief);
+        const v=soffit?.72+.275*path/returnD:.092+.628*path/sheetH;
+        texcoords.push(.005+.99*u,v);
+        if(row>0&&col>0){
+          const a=(row-1)*(columns+1)+col-1;faces.push(a,a+1,a+columns+1,a+1,a+columns+2,a+columns+1);
+        }
+      }
+    }
+    const skin=new T.BufferGeometry();skin.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    skin.setAttribute('uv',new T.Float32BufferAttribute(texcoords,2));skin.setIndex(faces);skin.computeVertexNormals();
+    object(panel,skin,'ripple').userData.keepUV=true;
+    boxAt(panel,0,top-sheetH/2,.006,sheetW-.006,sheetH,.012,'trim');
+    boxAt(panel,0,top+.012,face+returnD/2,sheetW-.006,.010,returnD,'trim');
+    boxAt(panel,0,base+.002,.011,sheetW-.008,.005,.005,'strip');
+    wash(panel,0,base,.010,sheetW,.13);
+    for(const side of [-1,1]){
+      boxAt(panel,side*(sheetW/2-.0005),base+sheetH/2,.011,.003,sheetH,.005,'strip');
+      boxAt(panel,side*(sheetW/2-.0005),top+.003,face+returnD/2,.003,.006,returnD,'strip');
+      const spill=object(panel,new T.PlaneGeometry(sheetH,.094),glow,side*(sheetW/2+.047),base+sheetH/2,.009);
+      spill.rotation.z=side*Math.PI/2;
+    }
     const seat=at('hall-chair','Кресло у лестничного холла','Холл',1,440.2,374.7,.43,'Страницы PDF 16, 81, 85, 87','Кресло стоит у длинной стороны лестничного проёма по плану второго этажа.');
     chair(seat,.391,'ivoryFabric',.661);
     boxAt(seat,0,.424,.010,.592,.109,.539,'beige',.05);
     for(const s of [-1,1])boxAt(seat,s*.31,.533,.013,.067,.175,.42,'ivoryFabric',.025);
+    obstacle(seat,.68,.56);
     const tables=at('hall-tables','Два приставных столика в холле','Холл',1,441,337.4,0,'Страницы PDF 16, 81, 85, 87','Пара круглых столиков по плану расположена между креслом и верхней площадкой.');
     for(const [x,z,r,h] of [[0,0,.21,.418],[.329,.087,.113,.335]]){
       cylinder(tables,x,h,z,r,r,.021,'walnut');cylinder(tables,x,h/2,z,.020,.023,h,'bronze');
       cylinder(tables,x,.015,z,r*.57,r*.62,.018,'darkOak');
+      wetObstacle(tables,x,z,r*1.9,r*1.9);
     }
-    const plant=at('terrace-planter','Лоджия · кресло-кокон и растение','Лоджия',1,243,275,0,'Стр. PDF 16, 109–111','Лёгкий подвесной кокон показан для оценки объёма. Подвес и крепление к конструкции требуют расчёта.');
-    for(let i=0;i<17;i++){
-      const a=-2.7+i*5.4/16;
-      const pts=[];for(let j=0;j<10;j++){const t=j/9,rad=.392*Math.pow(Math.sin(Math.PI*t),.79);
-        pts.push([Math.sin(a)*rad,.36+1.19*t,Math.cos(a)*rad*.95]);}
-      arc(plant,pts,.007,'oak',19);
+  }
+  {
+    const p=item('study-laptop','Ноутбук на рабочем столе','Холл',1,438.5,528.1,.50+Math.PI/2,'Стр. PDF 16, 83, 85','Предмет на визуализациях рабочего места. Экран обращён к стулу. Габариты корпуса и угол открытия в модели ориентировочные.');
+    Object.assign(p.userData.record,{pages:[16,83,85],ifcClass:'IfcElectricAppliance'});
+    p.position.y+=.781;
+    boxAt(p,0,.006,0,.311,.012,.213,'chrome',.005);
+    boxAt(p,0,.0126,.055,.107,.002,.058,'trim',.004);
+    for(let row=0;row<5;row++){
+      const count=row===4?8:14;
+      const widths=row===4?[.021,.020,.019,.082,.021,.020,.020,.019]:Array(count).fill(.0168);
+      const total=widths.reduce((a,b)=>a+b,0)+(count-1)*.0024;
+      let x=-total/2;
+      for(const width of widths){
+        boxAt(p,x+width/2,.014,-.073+row*.019,width,.0035,.0146,'ink',.0018);
+        x+=width+.0024;
+      }
     }
-    for(let j=1;j<9;j++){
-      const t=j/9,r=.392*Math.pow(Math.sin(Math.PI*t),.79),pts=[];
-      for(let i=0;i<=16;i++){const a=-2.7+i*5.4/16;pts.push([Math.sin(a)*r,.36+1.19*t,Math.cos(a)*r*.95])}
-      arc(plant,pts,.006,'oak',26);
+    for(const x of [-.092,.092])bar(p,[x-.029,.017,-.097],[x+.029,.017,-.097],.008,'ink');
+    const lid=nested(p,0,.020,-.097);lid.name='laptop-lid';
+    Object.assign(lid.userData,{articulated:true,axis:'x',closedAngle:0,openAngle:-1.87});
+    lid.rotation.x=lid.userData.openAngle;
+    boxAt(lid,0,0,.100,.310,.007,.202,'chrome',.003);
+    boxAt(lid,0,-.0039,.100,.305,.0018,.197,'ink',.001);
+    const canvas=document.createElement('canvas');canvas.width=400;canvas.height=240;
+    const c=canvas.getContext('2d'),sky=c.createLinearGradient(0,0,0,204);
+    sky.addColorStop(0,'#618dba');sky.addColorStop(.52,'#d7e2dc');sky.addColorStop(1,'#eed08a');
+    c.fillStyle=sky;c.fillRect(0,0,400,240);
+    for(const [color,y,amp,phase] of [['#8a9e85',119,18,.5],['#788858',142,23,2.4],['#aab25d',158,16,.3],['#d5af58',181,21,3.8],['#746f43',206,14,1.3]]){
+      c.beginPath();c.moveTo(0,240);
+      for(let x=0;x<=400;x+=4)c.lineTo(x,y+amp*Math.sin(x/76+phase)+amp*.31*Math.sin(x/25+phase));
+      c.lineTo(400,240);c.closePath();c.fillStyle=color;c.fill();
     }
-    pillow(plant,0,.565,0,.589,.171,.593,'ivoryFabric',.04);
-    arc(plant,[[0,1.55,0],[0,1.80,0],[0,2.64,0]],.0035,'ink',6);
-    leafPlant(nested(plant,-.698,0,.92),.91);shadow(plant,.82,.89);
+    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
+    const picture=new T.MeshStandardMaterial({name:'Дисплей ноутбука',map:tex,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.39,roughness:.36});
+    const screenFace=object(lid,new T.PlaneGeometry(.293,.178),picture,0,-.0052,.105);
+    screenFace.rotation.x=Math.PI/2;
+    ball(lid,0,-.0054,.197,.0018,.001,.0018,'blackGlass');
+  }
+  {
+    const chair=item('terrace-planter','Лоджия · подвесное кресло «Капля»','Лоджия',1,322,393,-.16,'Стр. PDF 16, 18, 20, 111','Поз. 29. Белая плетёная корзина открывается на юг, в свободную часть лоджии. Визуализация показывает потолочную цепь, а ведомость — кресло на отдельной стойке. Исполнение, место опоры и допустимую нагрузку проверить до заказа.');
+    chair.userData.record.pages=[16,18,20,111];
+    const wicker=new T.MeshStandardMaterial({name:'Светлое плетение',color:0xe9e3d5,roughness:.72});
+    // At every height the missing arc faces the aisle. The front rim has no
+    // horizontal or diagonal strand across the opening at a sitter's head or chest.
+    function shell(t,v){
+      const s=Math.max(.001,Math.sin(Math.PI*t));
+      const radius=Math.pow(s,.54)*(1.18-.48*t);
+      const gap=.09+1.25*Math.pow(s,.48);
+      const a=gap+(Math.PI*2-2*gap)*v;
+      return [.445*radius*Math.sin(a),.30+1.22*t,.356*radius*Math.cos(a)-.018];
+    }
+    for(let i=0;i<=16;i++){
+      const pts=[];for(let j=0;j<=16;j++)pts.push(shell(j/16,i/16));
+      arc(chair,pts,i===0||i===16?.0135:.0049,wicker,22);
+    }
+    for(const direction of [-1,1])for(let row=-5;row<=16;row++){
+      const points=[];
+      for(let j=0;j<=36;j++){
+        const t=.015+.970*j/36;
+        const v=direction===1?row/13+t*.37:1-row/13-t*.37;
+        if(v>=.012&&v<=.988)points.push(shell(t,v));
+      }
+      if(points.length>=3)arc(chair,points,.0025,wicker,Math.max(4,points.length-1));
+    }
+    for(const t of [.09,.17,.79,.90]){
+      const pts=[];for(let i=0;i<=28;i++)pts.push(shell(t,i/28));
+      arc(chair,pts,.0037,wicker,30);
+    }
+    pillow(chair,0,.435,.008,.615,.141,.503,'ivoryFabric',-.065);
+    pillow(chair,0,.753,-.145,.555,.585,.134,'ivoryFabric',-.19);
+    for(const x of [-.128,.128])for(const y of [.65,.84])
+      ball(chair,x,y,-.079-(y-.65)*.20,.012,.012,.005,'beige');
+    cylinder(chair,0,1.535,-.018,.017,.024,.038,'chrome',16);
+    const ceiling=levelHeight[1]-.035;
+    cylinder(chair,0,ceiling-.013,-.018,.045,.045,.018,'trim',20);
+    const linkGeo=new T.TorusGeometry(.012,.0031,6,12),count=38;
+    for(let i=0;i<count;i++){
+      const link=object(chair,linkGeo,'chrome',0,1.566+i*(ceiling-.048-1.566)/(count-1),-.018);
+      link.scale.y=1.58;link.rotation.y=i%2?Math.PI/2:.04;
+    }
+    shadow(chair,.84,.73);wetObstacle(chair,0,-.018,.78,.62);
+    const side=item('terrace-table','Лоджия · фигурный журнальный столик','Лоджия',1,333,531,0,'Стр. PDF 16, 18, 20, 111','Поз. 30. Низкий тёмный столик с трёхлопастной столешницей у внутреннего остекления. Форма по плану и виду, габариты ориентировочные.');
+    side.userData.record.pages=[16,18,20,111];
+    const outline=new T.Shape();outline.moveTo(-.30,.09);
+    outline.bezierCurveTo(-.37,.23,-.27,.345,-.15,.307);outline.bezierCurveTo(-.04,.28,.007,.21,.110,.275);
+    outline.bezierCurveTo(.29,.384,.36,.19,.256,.094);outline.bezierCurveTo(.14,-.028,.168,-.088,.179,-.19);
+    outline.bezierCurveTo(.213,-.36,.018,-.401,-.043,-.256);outline.bezierCurveTo(-.112,-.066,-.15,-.039,-.235,-.005);
+    outline.bezierCurveTo(-.283,.017,-.299,.052,-.30,.09);
+    const top=new T.ExtrudeGeometry(outline,{depth:.365,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.005,bevelThickness:.006,curveSegments:8});
+    top.rotateX(-Math.PI/2);object(side,top,'smoked',0,.012,0);wetObstacle(side,0,0,.57,.60);
+    const pots=item('terrace-greenery','Лоджия · растения у торцевого окна','Лоджия',1,207,484,0,'Стр. PDF 16, 44, 109, 111','Три кашпо в широкой части лоджии по интерьерному виду. Положение выбрано по внутренним граням стен и ходу двери ПР-7. Кроны показаны в ограниченных габаритах.');
+    pots.userData.record.pages=[16,44,109,111];
+    for(const [x,z,height,radius,pot,form] of [[207,484,1.32,.314,.161,'broadleaf'],[183,479,.66,.132,.096,'grass'],[241,480,.46,.184,.146,'grass']]){
+      const dx=(x-207)*unit,dz=(z-484)*unit;
+      leafPlant(nested(pots,dx,0,dz),height,radius,pot,form);wetObstacle(pots,dx,dz,pot*2,pot*2);
+    }
   }
   // Nearby depth discontinuities approximate the occlusion that joins cabinetry,
   // textiles and walls visually. The BIM data and geometry stay independent.
@@ -1099,10 +1300,29 @@
           vec4 p=inverseProjection*vec4(uv*2.-1.,d*2.-1.,1.);
           return p.xyz/p.w;
         }
+        bool finiteHDR(vec3 value){return all(lessThanEqual(abs(value),vec3(65504.)));}
+        vec3 recoverColor(vec2 uv,float depth){
+          // A half-float scene sample can be NaN on mobile/ANGLE. Linear
+          // filtering spreads it to adjacent pixels. Recover only invalid
+          // samples, preferring nearby colors on the same depth surface.
+          vec3 sum=vec3(0.);float weights=0.;
+          for(int i=0;i<4;i++){
+            vec2 dir=i==0?vec2(1.,0.):i==1?vec2(-1.,0.):i==2?vec2(0.,1.):vec2(0.,-1.);
+            vec2 q=uv+2.*dir/size;vec3 sampleColor=texture2D(inputColor,q).rgb;
+            if(finiteHDR(sampleColor)){
+              float w=1./(1.+2400.*abs(texture2D(inputDepth,q).r-depth));
+              sum+=sampleColor*w;weights+=w;
+            }
+          }
+          return sum/max(weights,.0001);
+        }
         void main(){
-          vec3 color=texture2D(inputColor,screenUV).rgb;
           float depth=texture2D(inputDepth,screenUV).r;
-          if(depth<.9999){
+          vec3 color=texture2D(inputColor,screenUV).rgb;
+          // Depth derivatives at the rejected sample can also be singular.
+          // Carry its neighbours' surface radiance through the finishing pass.
+          if(!finiteHDR(color))color=recoverColor(screenUV,depth);
+          else if(depth<.9999){
             vec3 pos=pointAt(screenUV,depth);
             vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
             vec2 pixel=1./size;

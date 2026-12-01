@@ -22,6 +22,7 @@ scene.cycles.tile_size=128 if scene.cycles.device=='GPU' else 256
 scene.cycles.use_denoising=True
 selected={a.split('=',1)[1] for a in args if a.startswith('--camera=')}
 layers={'open':'Проектный интерьер','guest':'С гостевой зоной','nursery':'С детской зоной'}
+photo_cameras={cam['photo_id']:cam for cam in bpy.data.objects if cam.type=='CAMERA' and 'photo_id' in cam}
 for pano in [False,True]:
     if (pano and '--stills' in args) or (not pano and '--panos' in args):continue
     scene.render.resolution_x=3072 if pano else 1440
@@ -33,7 +34,8 @@ for pano in [False,True]:
         layer=scene.view_layers[layers[desc.get('layout','open')]]
         for other in scene.view_layers:other.use=other==layer
         bpy.context.window.view_layer=layer
-        cam=bpy.data.objects[desc['name']]
+        # Blender truncates long UTF-8 object names. The album ID survives saving and reopening.
+        cam=photo_cameras.get(desc['id']) or bpy.data.objects[desc['name']]
         scene.camera=cam
         original=cam.rotation_euler.copy()
         if pano:

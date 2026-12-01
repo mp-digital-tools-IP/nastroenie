@@ -88,6 +88,7 @@ all_cameras={}
 for p in info['photos']:
  floor=info['rooms'][p['room']][1];base=floor*2.88;name=p['name'];data=bpy.data.cameras.new(name);data.lens=p.get('lens',21.5);data.sensor_width=36
  cam=bpy.data.objects.new(name,data);cameras.objects.link(cam);cam.location=location(*p['from'],base+p['eye'])
+ cam['photo_id']=p['id']
  if 'aspect' in p:cam['Пропорции кадра']=p['aspect']
  look=location(*p['to'],base+p['eye']);delta=look-cam.location;delta.z=math.tan(p.get('pitch',-.042))*delta.length
  cam.rotation_euler=delta.to_track_quat('-Z','Y').to_euler();data.clip_start=.035;all_cameras[p['id']]=cam

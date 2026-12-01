@@ -154,9 +154,9 @@
       blockRect(p,517,170,538,244);
     }
     {
-      const p=piece('lounge-palms','Напольное растение у дивана',361,411,0,open,openSource,
-        'Кашпо стоит у свободного южного торца дивана по исходным видам PDF 67–68.');
-      leafPlant(p,1.23);obstacle(p,.34,.34);
+      const p=piece('lounge-palms','Напольное растение у дивана',374.43,438.09,0,open,openSource,
+        'Кашпо у южного торца дивана по PDF 67–68. Крона и кашпо размещены с отступом от стены и сиденья.');
+      leafPlant(p,1.22,.40,.209);obstacle(p,.418,.418);
     }
     function makePartition() {
       const id='living-glass',g=new T.Group();
@@ -215,8 +215,9 @@
         'Размещение по визуализациям. Формат 1250 × 1800 мм присутствует в спецификации, артикул проверить с заказчиком.');
       const fabric=object(rug,new T.PlaneGeometry(1.25,1.80),'rug',0,.005,0);
       fabric.rotation.x=-Math.PI/2;fabric.userData.keepUV=true;
-      const plant=piece('guest-plant','Кашпо у гостевого дивана',359,118,0,guest,guestSource,
-        'Растение у северной стены рядом с малым диваном, PDF 70.');leafPlant(plant,1.24);
+      const plant=piece('guest-plant','Кашпо у гостевого дивана',416.06,132.81,0,guest,guestSource,
+        'Растение у северного торца гостевого дивана, PDF 70. Между кашпо и изголовьем оставлен зазор, крона помещается перед стеной.');
+      leafPlant(plant,1.43,.30,.156);obstacle(plant,.312,.312);
       const lamp=piece('guest-lamp','Светильник у гостевого дивана',358,231,0,guest,guestSource,
         'Высокий светильник рядом со стеклом виден на PDF 70. Исполнение ориентировочное.');
       for(const x of [-.125,.125])bar(lamp,[x,.025,0],[x,1.38,0],.011,'ink');

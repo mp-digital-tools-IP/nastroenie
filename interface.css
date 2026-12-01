@@ -18,3 +18,11 @@ dialog{border:1px solid #cdd5c7;background:#fafaf5;color:var(--ink);border-radiu
 @media(max-width:600px){.photoBtns{flex-wrap:wrap;align-items:flex-start}.photoBtns strong{font-size:21px}.fileActions a{max-width:90px}.gallery{min-width:0}}
 @media(max-width:360px){.mast .brand{flex:0 0 23px}.mast .brand>div{display:none}.mast{gap:4px}.mast nav{gap:8px}.mast nav button{min-height:44px}}
 .layoutStrip{height:44px;background:#e8ede2;border-bottom:1px solid #cdd7c8;display:flex;align-items:center;gap:9px;padding:0 28px;color:#294936}.layoutStrip label{font-size:13px;font-weight:650}.layoutStrip select{font-size:13px;padding:4px 8px;max-width:45vw}.layoutStrip button,.layoutStrip a{font-size:12px}.layoutStrip button{background:transparent;padding:4px 7px}.layoutStrip a{margin-left:auto;white-space:nowrap}main,.page{height:calc(100% - var(--header) - 44px)}@media(max-width:750px){.left{top:calc(var(--header) + 44px)}.layoutStrip{gap:5px;padding:0 8px}.layoutStrip label,.layoutStrip a,.layoutStrip button{font-size:11px}.layoutStrip select{font-size:12px;min-width:0;max-width:43vw}.photoCard{flex:0 0 94px}.photoCard img{display:block}}@media(max-width:370px){.layoutStrip{gap:3px;padding:0 5px}.layoutStrip select{max-width:36vw}.layoutStrip a{font-size:10px}}
+#walkControls{position:absolute;bottom:12px;left:12px;max-width:calc(100% - 65px);display:flex;flex-wrap:wrap-reverse;align-items:center;gap:6px;z-index:3}
+#walkControls .walkpad{position:static}
+.objectActions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.objectActions button{background:#294f3b;border:1px solid #40664e;color:#fff;min-height:36px;border-radius:7px;padding:5px 11px;font-size:13px;font-weight:600;box-shadow:0 2px 8px #16301c20}
+.objectActions button:hover,.objectActions button:focus-visible{background:#1b3828}
+#viewport #inspector{bottom:max(50px,calc(22px + var(--walk-controls-height,34px)))}
+#viewport #viewnote{bottom:calc(20px + var(--walk-controls-height,34px))}
+#openingNote{display:inline-block;font-size:12px;margin-top:3px;color:#294c37;text-underline-offset:.16em}

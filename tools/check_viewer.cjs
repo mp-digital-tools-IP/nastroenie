@@ -17,7 +17,7 @@ async function main() {
     assert.equal(inventory.count, inventory.unique);
     assert.equal(inventory.sheets, 118);
     assert.equal(inventory.rooms, 14);
-    assert.equal(inventory.cameras, 11);
+    assert.equal(inventory.cameras, 15);
     const assets = await read(`photoCatalog.map(p=>[p.id, !!window.ASSETS[photoPath(p,false)],
       !!window.ASSETS[photoPath(p,true)], !!window.ASSETS['assets/renders/'+p.id+'-360.jpg']])`);
     for (const [id, ...files] of assets) assert.ok(files.every(Boolean), id);
