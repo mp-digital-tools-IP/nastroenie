@@ -24,7 +24,7 @@ async function main(){
     const clone=r.object.clone(true);clone.name=r.id;clone.visible=true;
     const remove=[];clone.traverse(m=>{if(m.userData.noPhysicalRender)remove.push(m)});
     remove.forEach(m=>m.removeFromParent());
-    clone.userData={bim_id:r.id,room:r.room||'',element_name:r.name,source:r.source,phase:r.stage,level:r.level,system:r.system,variant:r.variant||'',status:r.status,note:r.note};
+    clone.userData={bim_id:r.id,room:r.room||'',element_name:r.name,source:r.source,phase:r.stage,level:r.level,system:r.system,kind:r.kind||'',variant:r.variant||'',layouts:(r.layouts||[]).join(','),status:r.status,note:r.note};
     out.add(clone)
    }
    const bin=await new BimGLTFExporter().parseAsync(out,{binary:true,onlyVisible:true,maxTextureSize:1024});
@@ -38,7 +38,7 @@ async function main(){
   }}finally{fs.closeSync(file)}
   console.log(extra?'Technical layers GLB:':'Render scene GLB:',bytes);
   }
-  const meta=await browser.ev(`BIM.records.map(r=>({id:r.id,name:r.name,room:r.room||'',level:r.level,stage:r.stage,system:r.system,variant:r.variant||'',source:r.source,status:r.status,note:r.note,kind:r.kind||'',ifcClass:r.ifcClass||'',count:r.count??null,mountHeight:r.mountHeight??null,area:r.areaM2??null,pages:sourcePages(r)}))`);
+  const meta=await browser.ev(`BIM.records.map(r=>({id:r.id,name:r.name,room:r.room||'',level:r.level,stage:r.stage,system:r.system,variant:r.variant||'',layouts:r.layouts||[],source:r.source,status:r.status,note:r.note,kind:r.kind||'',ifcClass:r.ifcClass||'',count:r.count??null,mountHeight:r.mountHeight??null,area:r.areaM2??null,pages:sourcePages(r)}))`);
   const ifcFile=fs.openSync(path.join(scratch,'ifc-elements.ndjson'),'w');
   try{
    for(const [i,r] of meta.entries()){

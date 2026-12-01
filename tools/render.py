@@ -32,9 +32,9 @@ for obj in list(bpy.data.objects):
 s.render.engine='CYCLES'
 try:
  prefs=bpy.context.preferences.addons['cycles'].preferences
- prefs.compute_device_type='CUDA';prefs.get_devices()
- devs=[d for d in prefs.devices if d.type=='CUDA']
- for d in prefs.devices:d.use=d.type=='CUDA'
+ prefs.compute_device_type='OPTIX';prefs.get_devices()
+ devs=[d for d in prefs.devices if d.type=='OPTIX']
+ for d in prefs.devices:d.use=d.type=='OPTIX'
  s.cycles.device='GPU' if devs else 'CPU'
  print('Cycles renderer',s.cycles.device,[d.name for d in devs],flush=True)
 except Exception as e:
@@ -81,10 +81,14 @@ area('Спальня · изголовье',(238,757,5.41),(167,725,3.81),51,1.5
 area('Спальня · мягкий боковой',(419,830,5.40),(263,721,3.53),55,1.2,.55,neutral)
 area('Детская · трек',(535,248,5.38),(535,158,3.59),55,1.16,.4,warm)
 area('Ванная · зеркало',(696,778,5.38),(722,681,3.75),64,.8,.55,neutral)
+area('Санузел у входа · потолок',(612,757,2.52),(535,775,.80),58,.78,.62,warm)
+area('Мастер-душевая · потолок',(400,918,5.41),(456,946,3.62),52,.72,.56,neutral)
+area('Парная · рассеянная подсветка',(557,721,5.28),(518,760,3.55),31,.64,.34,(1,.72,.44))
 all_cameras={}
 for p in info['photos']:
  floor=info['rooms'][p['room']][1];base=floor*2.88;name=p['name'];data=bpy.data.cameras.new(name);data.lens=p.get('lens',21.5);data.sensor_width=36
  cam=bpy.data.objects.new(name,data);cameras.objects.link(cam);cam.location=location(*p['from'],base+p['eye'])
+ if 'aspect' in p:cam['Пропорции кадра']=p['aspect']
  look=location(*p['to'],base+p['eye']);delta=look-cam.location;delta.z=math.tan(p.get('pitch',-.042))*delta.length
  cam.rotation_euler=delta.to_track_quat('-Z','Y').to_euler();data.clip_start=.035;all_cameras[p['id']]=cam
 s.camera=all_cameras['kitchen']
@@ -92,27 +96,15 @@ for a in bpy.context.screen.areas:
  if a.type=='VIEW_3D':a.spaces.active.region_3d.view_perspective='CAMERA'
 bpy.context.preferences.filepaths.save_version=0
 if not draft:
- s.render.filepath='//';bpy.ops.file.pack_all()
- bpy.ops.wm.save_as_mainfile(filepath=str(root/'Передача'/'Интерьер и камеры.blend'),compress=True)
-out=tmp if draft else root/'assets'/'renders'
-for key,cam in all_cameras.items():
- s.camera=cam;s.render.filepath=str(out/(('draft-' if draft else '')+key+'.jpg'));print('Rendering',key,flush=True)
- bpy.ops.render.render(write_still=True)
-
-if not draft:
-    s.render.resolution_x=3072
-    s.render.resolution_y=1536
-    s.cycles.samples=28
-    s.cycles.adaptive_threshold=.065
-    for key,cam in all_cameras.items():
-        s.camera=cam
-        level_rotation=cam.rotation_euler.copy()
-        # A level optical axis keeps the horizon level for the interactive viewer.
-        forward=cam.rotation_euler.to_quaternion()@Vector((0,0,-1))
-        forward.z=0;cam.rotation_euler=forward.to_track_quat('-Z','Y').to_euler()
-        cam.data.type='PANO';cam.data.panorama_type='EQUIRECTANGULAR'
-        s.render.filepath=str(out/(key+'-360.jpg'))
-        print('Panorama',key,flush=True)
-        bpy.ops.render.render(write_still=True)
-        cam.data.type='PERSP';cam.rotation_euler=level_rotation
-
+ s.render.filepath='//'
+if draft:
+ for key,cam in all_cameras.items():
+  photo=next(p for p in info['photos'] if p['id']==key)
+  if photo.get('layout','open')!='open':continue
+  s.camera=cam;s.render.filepath=str(tmp/('draft-'+key+'.jpg'))
+  bpy.ops.render.render(write_still=True)
+else:
+ import runpy
+ runpy.run_path(str(root/'tools'/'enrich_blend.py'),run_name='__main__')
+ if '--model-only' not in args:
+  runpy.run_path(str(root/'tools'/'render_views.py'),run_name='__main__')

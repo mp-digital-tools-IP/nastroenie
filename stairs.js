@@ -52,6 +52,8 @@
   const material=(color,roughness,extra={})=>new THREE.MeshStandardMaterial({color,roughness,...extra});
   const mat={wood:material(0xceae86,.53),side:material(0xbc9974,.63),smoked:material(0x9e7955,.59),
     steel:material(0x3b3d3a,.37,{metalness:.62}),bronze:material(0x78654e,.44,{metalness:.58}),
+    wallGrip:material(0xe4ddca,.39,{metalness:.15}),glassEdge:material(0x93b6a9,.22,{metalness:.10}),
+    screenGlass:new THREE.MeshPhysicalMaterial({color:0x9ca9a2,transparent:true,opacity:.22,roughness:.10,depthWrite:false,side:THREE.DoubleSide}),
     glow:material(0xffdfb1,.42,{emissive:0xffcd86,emissiveIntensity:.72}),
     glass:new THREE.MeshPhysicalMaterial({color:0xc6e0d9,transparent:true,opacity:.20,roughness:.12,depthWrite:false,side:THREE.DoubleSide})};
   function mapAsset(name) {
@@ -64,7 +66,6 @@
     for(const [key,color] of [['wood',0xf5e8d3],['side',0xe9d6bd],['smoked',0xbca183]]){
       mat[key].color.setHex(color);mat[key].map=timber;mat[key].bumpMap=timber;mat[key].bumpScale=.007;
     }
-    mat.onyx=material(0xfff8ed,.35,{map:mapAsset('onyx'),metalness:.04});
   }
   function prism(g,polygon,y,depth,m,bevel=0){
     const shape=new THREE.Shape();
@@ -109,8 +110,7 @@
     }
   }
   function build(plan){
-    const group=new THREE.Group(),trim=new THREE.Group(),open=plan.opt.id!=='album',rails=[[],[]];
-    group.add(trim);
+    const group=new THREE.Group(),open=plan.opt.id!=='album',rails=[[],[]];
     for(const [i,t] of plan.steps.entries()){
       const skin=open?.05:.036;
       if(!open){const base=i<3?0:Math.max(0,t.previous-.15);prism(group,t.polygon,base,t.top-base-skin-.002,mat.side)}
@@ -130,66 +130,151 @@
       path.unshift(toWorld([plan.entrance[0]+s,plan.span-25],.045));path.push(toWorld([500-s,1054],upper-.10));
       for(let i=1;i<path.length;i++)beam(group,path[i-1],path[i],.078,.124,mat.steel);
     });
+    mergeParts(group);
+    return {group,...buildRails(plan,open)};
+  }
+
+  function buildRails(plan,open){
+    const lower=new THREE.Group(),landing=new THREE.Group(),wall=new THREE.Group(),light=new THREE.Group();
+    wall.add(light);
+    const barriers=[];
     const line=(g,a,y,b,Y,w,h,m)=>beam(g,toWorld(a,y),toWorld(b,Y),w,h,m);
-    // The outer, entrance-facing edge of the lower flight.
-    const outer=plan.end-25, first=plan.opt.approach;
-    let prev=null;
-    for(let i=0;i<=first;i++){
-      const t=plan.steps[i],c=i<first?plan.span-125-250*i:1030-185;
-      const point=[outer,c],top=t.top+.88;
-      if(open||i===0||i===first)line(group,point,t.top,point,top,open?.022:.018,open?.022:.018,open?mat.steel:mat.bronze);
-      if(prev){
-        line(group,prev.p,prev.h,point,top,.035,.035,open?mat.steel:mat.bronze);
-        if(open){
-          const mid=[outer,(prev.p[1]+c)/2];line(group,mid,Math.min(prev.t,t.top)+.025,mid,(prev.h+top)/2,.015,.015,mat.steel);
-        }else{
-          const vertices=[toWorld(prev.p,prev.t+.055),toWorld(point,t.top+.055),toWorld(point,top-.03),toWorld(prev.p,prev.h-.03)];
-          const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices.flatMap(v=>[v.x,v.y,v.z]),3));
-          geometry.setIndex([0,1,2,0,2,3]);geometry.computeVertexNormals();
-          group.add(new THREE.Mesh(geometry,mat.glass));
-        }
-      }
-      prev={p:point,h:top,t:t.top};
-    }
-    const start=1040,end=2810,c=1051;
+    const railHeight=1.055,landingFloor=upper+.019;
+    // The local axes are the run (l) and the width across the drawing (c), in mm.
+    // The short upper end of the opening is occupied by the bathroom wall on sheet 09.
+    // On the long side the 1000 mm exit from the last winder stays fully open.
+    const landingStart=1000,landingEnd=2870+(595-599)*unit*1000;
+    const cLanding=(738-659)*unit*1000+18,top=landingFloor+railHeight;
+    const a=[landingStart,cLanding],b=[landingEnd,cLanding];
     if(open){
-      const n=14;
-      for(let i=0;i<=n;i++){const p=[start+(end-start)*i/n,c];line(group,p,upper+.035,p,upper+.98,.016,.016,mat.steel)}
-      line(group,[start,c],upper+.038,[end,c],upper+.038,.032,.029,mat.steel);
+      line(landing,a,top-.020,b,top-.020,.046,.040,mat.smoked);
+      line(landing,a,landingFloor+.045,b,landingFloor+.045,.032,.030,mat.steel);
+      const n=Math.ceil((landingEnd-landingStart)/110);
+      for(let j=0;j<=n;j++){
+        const point=[landingStart+(landingEnd-landingStart)*j/n,cLanding];
+        line(landing,point,landingFloor+.03,point,top-.035,.018,.018,mat.steel);
+      }
     }else{
-      const mid=(start+end)/2;
-      for(const [l,L] of [[start,mid-7],[mid+7,end]])prism(group,[[l,c-6],[l,c+6],[L,c+6],[L,c-6]],upper+.05,.91,mat.glass);
-      line(group,[start,c],upper+.037,[end,c],upper+.037,.052,.073,mat.bronze);
+      line(landing,a,landingFloor+.024,b,landingFloor+.024,.049,.048,mat.bronze);
+      const split=(landingStart+landingEnd)/2;
+      for(const [l,L] of [[landingStart,split-3],[split+3,landingEnd]]){
+        const pane=[[l,cLanding-6],[l,cLanding+6],[L,cLanding+6],[L,cLanding-6]];
+        prism(landing,pane,landingFloor+.035,railHeight-.035,mat.glass);
+        // Visible polished edge of the glass, without an invented opaque handrail.
+        line(landing,[l,cLanding],top-.002,[L,cLanding],top-.002,.012,.004,mat.glassEdge);
+      }
     }
-    line(group,[start,c],upper+.98,[end,c],upper+.98,.045,.041,open?mat.smoked:mat.bronze);
-    const i=plan.opt.approach+2,h0=plan.steps[i].top+.88,h1=plan.steps[i+plan.opt.straight].top+.88;
-    line(group,[plan.join,81],h0,[1000,81],h1,.048,.05,open?mat.steel:mat.bronze);
-    if(!open)line(trim,[plan.join,81],h0-.03,[1000,81],h1-.03,.022,.006,mat.glow);
-    for(const t of [.14,.60,.93]){
-      const l=plan.join+(1000-plan.join)*t,y=h0+(h1-h0)*t-.04;
-      line(group,[l,81],y,[l,8],y,.017,.017,mat.bronze);
+    const addBarrier=(a,b,bottom,top)=>barriers.push({a:toPlan(a),b:toPlan(b),bottom,top});
+    addBarrier(a,b,landingFloor,top);
+
+    const wallC=135,wallL=35,outer=plan.end-24;
+    const surface=p=>plan.steps.find(t=>inside(p,t.polygon))?.top??0;
+    const walkingGrip=.94;
+    const wallJoin=[outer,wallC],lowJoin=surface(wallJoin)+walkingGrip;
+    const sidePoint=c=>[outer,c];
+    if(open){
+      const samples=[plan.span-.1];
+      for(let c=plan.span-125;c>1030;c-=250)samples.push(c);
+      samples.push(862,410,wallC);
+      const heights=samples.map(c=>surface(sidePoint(c))+walkingGrip);
+      for(let k=1;k<samples.length;k++){
+        const c0=samples[k-1],c1=samples[k],h0=heights[k-1],h1=heights[k];
+        line(lower,sidePoint(c0),h0,sidePoint(c1),h1,.043,.039,mat.smoked);
+        const divisions=Math.ceil((c0-c1)/105);
+        for(let j=0;j<divisions;j++){
+          const f=j/divisions,c=c0+(c1-c0)*f,p=sidePoint(c);
+          line(lower,p,surface(p)-.022,p,h0+(h1-h0)*f,.018,.018,mat.steel);
+        }
+        addBarrier(sidePoint(c0),sidePoint(c1),Math.min(h0,h1)-walkingGrip-.03,Math.max(h0,h1)+.02);
+      }
+      line(lower,wallJoin,surface(wallJoin)-.022,wallJoin,lowJoin,.025,.025,mat.steel);
+    }else{
+      // The entrance render shows a high, black-framed screen viewed from
+      // both sides (PDF 47 and 71), distinct from the upper frameless glass.
+      const screenL=plan.end+5,screenC=74,limit=plan.span-18,screenTop=upper-.115;
+      const frame={base:.033,w:.035},inter=(screenC+limit)/2;
+      const crossBar=(h,thick)=>line(lower,[screenL,screenC],h,[screenL,limit],h,frame.w,thick,mat.steel);
+      crossBar(frame.base,.046);crossBar(screenTop-.022,.044);crossBar(1.055,.019);
+      for(const c of [screenC,inter,limit]){
+        line(lower,[screenL,c],.012,[screenL,c],screenTop,.035,.035,mat.steel);
+      }
+      for(const [c,C] of [[screenC,inter],[inter,limit]]){
+        prism(lower,[[screenL-5,c+12],[screenL+5,c+12],[screenL+5,C-12],[screenL-5,C-12]],.048,screenTop-.079,mat.screenGlass);
+      }
+      addBarrier([screenL,screenC],[screenL,limit],0,screenTop);
     }
-    line(group,[42,325],upper+.91,[42,1120],upper+.91,.05,.05,open?mat.steel:mat.bronze);
-    if(!open)line(trim,[42,325],upper+.88,[42,1120],upper+.88,.022,.006,mat.glow);
-    if(!open&&mat.onyx){
-      const panel=new THREE.Mesh(new THREE.PlaneGeometry(.93,2.25),mat.onyx);
-      panel.rotation.y=-Math.PI/2;panel.position.copy(toWorld([512,91],upper+1.46));trim.add(panel);
-      for(const l of [41,983])line(trim,[l,87],upper+.335,[l,87],upper+2.585,.008,.009,mat.glow);
+
+    // One connected grab rail on the stair wall. Its horizontal return and
+    // sloping section match the unfolded view 79 (PDF 80) and views 85–86.
+    const railPath=[
+      [wallJoin,lowJoin],
+      [[plan.join,wallC],surface([plan.join-1,wallC])+walkingGrip],
+      [[1000,wallC],surface([1001,wallC])+walkingGrip],
+      [[wallL,wallC],landingFloor+1.055],
+      [[wallL,wallC+925],landingFloor+1.055]
+    ];
+    for(let i=1;i<railPath.length;i++){
+      const [[a,y],[b,Y]]=railPath.slice(i-1,i+1);
+      const bar= open?mat.steel:mat.wallGrip;
+      line(wall,a,y,b,Y,.055,.062,bar);
+      const joint=new THREE.Mesh(new THREE.SphereGeometry(.031,10,8),bar);
+      joint.position.copy(toWorld(a,y));wall.add(joint);
+      if(!open)line(light,a,y-.032,b,Y-.032,.027,.006,mat.glow);
+      const horizontalReturn=i===railPath.length-1, length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const mounts=Math.max(1,Math.ceil(length/720));
+      for(let j=0;j<mounts;j++){
+        const f=(j+.5)/mounts,l=a[0]+(b[0]-a[0])*f,c=a[1]+(b[1]-a[1])*f,h=y+(Y-y)*f-.029;
+        const fixing=horizontalReturn?[l-80,c]:[l,c-65];
+        line(wall,[l,c],h-.042,fixing,h-.042,.015,.015,mat.bronze);
+        line(wall,[l,c],h-.042,[l,c],h,.015,.015,mat.bronze);
+      }
     }
-    mergeParts(trim);mergeParts(group);
-    return {group,trim};
+    for(const g of [lower,landing,wall,light])mergeParts(g);
+    return {lower,landing,wall,light,barriers};
+  }
+  function blocksBarrier(guard,x,z,nx,nz,feet,next){
+    // A swept body test also catches a quick step across a thin glass screen.
+    if(Math.max(feet,next)+1.58<guard.bottom||Math.min(feet,next)>guard.top+.02)return false;
+    const radius=.085/unit;
+    let enter=0,exit=1;
+    for(const [i,p,q] of [[0,x,nx],[1,z,nz]]){
+      const min=Math.min(guard.a[i],guard.b[i])-radius,max=Math.max(guard.a[i],guard.b[i])+radius;
+      if(Math.abs(q-p)<1e-8){if(p<min||p>max)return false;continue}
+      const u=(min-p)/(q-p),v=(max-p)/(q-p);
+      enter=Math.max(enter,Math.min(u,v));exit=Math.min(exit,Math.max(u,v));
+      if(enter>exit)return false;
+    }
+    return true;
   }
   const built={};let active='none';
   for(const opt of options.slice(1)){
     const obj=build(plans[opt.id]);built[opt.id]=obj;
     BIM.add({id:'ST-'+opt.id,name:opt.name,system:'stair',ifcClass:'IfcStair',level:0,stage:'stairs',variant:opt.id,pages:[8,9,13],source:opt.source,
       status:opt.id==='album'?'Геометрия по чертежу':'Эскиз',note:opt.dimensions+'. '+opt.tradeoff,room:'Межэтажная лестница',object:obj.group});
-    obj.group.visible=false;
+    const album=opt.id==='album';
+    const components=[
+      ['lower',album?'Высокий стеклянный экран у нижнего марша':'Ограждение нижнего марша и поворота',0,[8,47,71],
+        album?'Чёрное обрамление и крупные стеклянные секции по видам со стороны прихожей и гостиной. Высоту экрана и крепление к перекрытию уточнить замером.':'Эскиз заполнения вертикальными стойками, повторяющий ступени поворота до примыкания к стене.'],
+      ['landing',album?'Стеклянное ограждение площадки верхнего холла':'Решётчатое ограждение площадки верхнего холла',1,[9,80,86,87],
+        'На развёртке холла высота ограждения 1055 мм от чистого пола. Свободный верхний выход по плану лестницы 1000 мм. Толщина стекла, крепёж и сечения показаны условно.'],
+      ['wall','Пристенный поручень с поворотом у выхода',0,[8,9,80,86,87],
+        'Горизонтальный участок в верхнем холле непрерывно переходит в наклонный захват вдоль наружной стены. Нижнее продолжение и крепления показаны для проверки на натуре.']
+    ];
+    for(const [part,name,level,pages,note] of components){
+      BIM.add({id:'ST-R-'+opt.id+'-'+part,name,object:obj[part],level,system:'stair',stage:'stairs',ifcClass:'IfcRailing',kind:part==='wall'?'handrail':'guardrail',variant:opt.id,
+        room:part==='landing'?'Холл':'Межэтажная лестница',pages,source:'Страницы PDF '+pages.join(', ')+'. '+(album?'Форма по альбому.':'Концепция на основе альбомной схемы.'),
+        status:album?'Проектное ограждение':'Эскиз ограждения',note});
+    }
+    for(const key of ['group','lower','landing','wall'])obj[key].visible=false;
   }
   const study={
     options,get active(){return active},
-    select(id){if(!options.some(o=>o.id===id))return;active=id;for(const [key,{group}] of Object.entries(built))group.visible=key===id},
-    setFinish(value){for(const {trim} of Object.values(built))trim.visible=Boolean(value)},
+    select(id){
+      if(!options.some(o=>o.id===id))return;active=id;
+      for(const [key,obj] of Object.entries(built))for(const part of ['group','lower','landing','wall'])obj[part].visible=key===id;
+    },
+    setFinish(value){for(const {light} of Object.values(built))light.visible=Boolean(value)},
+    blocksMove(x,z,nx,nz,feet,next){return built[active]?.barriers.some(g=>blocksBarrier(g,x,z,nx,nz,feet,next))||false},
     treadAt(x,z){return plans[active]?.steps.find(t=>inside([x,z],t.pts))||null},
     views:[{name:'Нижний подход',x:526,z:573,level:0,yaw:-1.52,pitch:.05},{name:'Выход в холл',x:574,z:424,level:1,yaw:-1.62,pitch:-.42}]
   };

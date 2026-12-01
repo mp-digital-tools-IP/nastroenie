@@ -1,5 +1,5 @@
 // Fit-out model for the Nastryenie apartment. Input coordinates on furniture sheets
-// 14 and 15 are expressed at a rendered page width of 1200 px. BIM objects are
+// 14 and 16 are expressed at a rendered page width of 1200 px. BIM objects are
 // registered separately from the visual meshes batched within each assembly.
 (() => {
   'use strict';
@@ -31,6 +31,9 @@
     darkOak:[0x706556,.55,0,'oak',.88,.012],
     splash:[0xffffff,.41,.035,'splash',.38,.006], marble:[0xffffff,.38,.04,'emperador',.44,.009], ivory:[0xffffff,.34,.04,'ivory',.55,.018],
     cliff:[0xfff9e7,.92,0,'cliff',.82,.052], greige:[0xfffaf1,.91,0,'greige',.72,.025],
+    ripple:[0xc4c8c9,.20,.71,'ripple',.61,.011],
+    washStone:[0xfffaf0,.54,.015,'wash-limestone',.85,.004],
+    suiteStone:[0xfdf9ee,.52,.025,'suite-stone',.70,.006],
     graphite:[0xd1c6b9,.78,.06,'slate',.88,.027], onyx:[0xffffff,.27,.07,'onyx',.59,.015],
     beige:[0xc3b5a2,.94,0,'weave',7.4,.006], ivoryFabric:[0xddd3c1,.96,0,'weave',7.6,.006],
     taupe:[0x988976,.92,0,'weave',7.8,.006], charcoal:[0x625b52,.95,0,'weave',8,.005],
@@ -203,10 +206,10 @@
       g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setIndex(b.idx);g.computeBoundingSphere();
       const mesh=new T.Mesh(g,b.mat);mesh.renderOrder=b.order;if(b.mat.isMeshBasicMaterial&&b.mat.transparent)mesh.userData.noPhysicalRender=true;mesh.receiveShadow=true;mesh.castShadow=!b.mat.transparent&&p.userData.record.stage==='interior';p.add(mesh);
     }
-        const record=p.userData.record;
-    const pages=record.source.startsWith('Планы полов')?[27,28]:[...new Set((record.source.split('·')[0].match(/[0-9]+/g)||[]).map(Number))].filter(n=>n>=1&&n<=118);
-    const ifcClass=record.id.startsWith('fit-ceiling')?'IfcLightFixture':record.stage==='finishes'?'IfcCovering':
-      /fit-(vanity|wc-|bathtub)/.test(record.id)?'IfcSanitaryTerminal':'IfcFurniture';
+    const record=p.userData.record;
+    const pages=record.pages || (record.source.startsWith('Планы полов')?[27,28]:[...new Set((record.source.split('·')[0].match(/[0-9]+/g)||[]).map(Number))].filter(n=>n>=1&&n<=118));
+    const ifcClass=record.ifcClass || (record.id.startsWith('fit-ceiling')?'IfcLightFixture':record.stage==='finishes'?'IfcCovering':
+      /fit-(vanity|wc-|bathtub)/.test(record.id)?'IfcSanitaryTerminal':'IfcFurniture');
     BIM.add({...record,pages,ifcClass,object:p});
   }
   function deskFeet(p,w,d,h){
@@ -270,9 +273,9 @@
       ball(p,xx,y+.072+(i===4?.046:0),zz,.052,.046,.05,i%3?red:gold);
       bar(p,[xx,y+.108+(i===4?.046:0),zz],[xx+.008,y+.130+(i===4?.046:0),zz-.002],.0022,'darkOak');}
   }
-  function counter(p,w,h,d,n,face='lacquer') {
+  function counter(p,w,h,d,n,face='lacquer',cavity=0) {
     boxAt(p,0,.051,0,w-.09,.102,d-.07,'shadowGap');
-    boxAt(p,0,(h+.10)/2,0,w,h-.10,d,'shadowGap',.003);
+    boxAt(p,0,(h+.10-cavity)/2,0,w,h-.10-cavity,d,'shadowGap',.003);
     for(let i=0;i<n;i++)boxAt(p,-w/2+(i+.5)*w/n,(h+.12)/2,-d/2-.006,w/n-.006,h-.126,.025,face,.002);
   }
   function screen(p,x,y,z,w,h) {
@@ -301,63 +304,106 @@
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('uv',new T.Float32BufferAttribute(coordinates,2));g.setIndex(ind);g.computeVertexNormals();
     const o=object(p,g,m);o.material.side=T.DoubleSide;cylinder(p,x,y-h+.005,z,.018,.018,.006,'chrome');
   }
-  const kitchenSource='Стр. PDF 14, 55–63 · вариант 1', livingSource='Стр. PDF 14, 64–74';
+  const kitchenSource='Стр. PDF 14, 15, 55–63';
   const upperSource='Стр. PDF 16, 94–101',childSource='Стр. PDF 16, 112–118';
   {
-    const p=at('kitchen-counter','Кухонный гарнитур и мойка','Кухня-столовая',0,245,660,0,kitchenSource,'Фасады, подсветка и тёмный каменный фартук переданы по визуализации. Размеры секций и вырез согласовать с изготовителем.');
-    counter(p,4.07,.862,.586,7);
-    const x=-1.22,W=4.09,D=.62,w=.53,d=.42,y=.875;
+    const p=at('kitchen-counter','Рабочая столешница, мойка и посудомоечная машина','Кухня-столовая',0,180.7,661.2,0,kitchenSource,'По листам 14 и 54 рабочая часть занимает три секции поперечной стены. Мойка в средней секции, встроенная посудомоечная машина справа от неё на плане.');
+    const x=-.012,W=1.80,D=.60,w=.50,d=.405,y=.892;
+    counter(p,W,y-.015,D-.034,3,'lacquer',.17);
     boxAt(p,(-W/2+x-w/2)/2,y,0,W/2+x-w/2,.027,D,'marble',.006);
     boxAt(p,(W/2+x+w/2)/2,y,0,W/2-x-w/2,.027,D,'marble',.006);
     for(const sign of [-1,1])boxAt(p,x,y,sign*(D+d)/4,w,.027,(D-d)/2,'marble');
-    basin(p,x,y+.014,0,w,d,.155,'chrome');faucet(p,x,y+.014,D/2-.058);
+    basin(p,x,y+.014,0,w,d,.155,'graphite');faucet(nested(p,x,y+.014,D/2-.043,Math.PI),0,0,0);
     const apron=boxAt(p,0,1.196,.303,W,.616,.028,'splash');apron.userData.keepUV=true;
-    for(let i=0;i<7;i++){const xx=-W/2+(i+.5)*W/7;
-      boxAt(p,xx,1.96,.115,W/7-.007,.87,.39,'lacquer',.003);}
-    boxAt(p,0,1.514,-.056,W,.014,.012,'strip');
+    for(let i=0;i<3;i++){const xx=-W/2+(i+.5)*W/3;
+      boxAt(p,xx,2.035,.10,W/3-.007,.97,.37,'lacquer',.003);}
+    boxAt(p,0,1.55,-.075,W,.014,.012,'strip');
     const splash=nested(p,0,0,.279,Math.PI);wash(splash,0,1.51,.011,W,.53);
-    for(let i=0;i<3;i++)vessel(p,1.25+i*.142,.893,.14,[[.003,0],[.043,0],[.045,.109],[.048,.119],[.044,.124],[.033,.12]],'ink');
-    cup(p,-.62,.025,.893);obstacle(p,W,D);
+    for(let i=0;i<2;i++)vessel(p,.60+i*.142,.906,.14,[[.003,0],[.043,0],[.045,.109],[.048,.119],[.044,.124],[.033,.12]],'ink');
+    cup(p,-.62,.025,.906);obstacle(p,W,D);
   }
   {
-    const p=at('kitchen-columns','Пеналы с техникой','Кухня-столовая',0,341,566,Math.PI/2,kitchenSource,'Ниши и техника приведены как визуальная компоновка. Подтвердить модели приборов, вентиляцию ниш и выводы.');
-    counter(p,3.43,2.56,.57,6);
-    for(const y of [.91,1.42]){
-      boxAt(p,.15,y,-.310,.54,.48,.045,'ink',.009);
-      boxAt(p,.15,y-.035,-.337,.47,.332,.013,'blackGlass',.006);
-      boxAt(p,.15,y+.121,-.37,.42,.019,.029,'chrome',.006);
-      boxAt(p,.15,y+.196,-.341,.105,.031,.002,'blackGlass');
-      for(const x of [-.036,.33]){const knob=cylinder(p,x,y+.192,-.35,.018,.018,.018,'chrome');knob.rotation.x=Math.PI/2;}
+    const p=at('kitchen-columns','Холодильник, пеналы, духовка и СВЧ','Кухня-столовая',0,274.4,661.2,0,kitchenSource,'Три высокие секции примыкают к рабочей столешнице на поперечной стене кухни. Духовка и СВЧ находятся на оси крайних розеток K10–K12. Размеры ниш зависят от техники.');
+    counter(p,1.80,2.56,.597,3);
+    for(const [y,h] of [[1.16,.565],[1.68,.37]]){
+      boxAt(p,.60,y,-.320,.573,h,.044,'ink',.008);
+      boxAt(p,.60,y-.035,-.346,.499,h-.14,.012,'blackGlass',.006);
+      boxAt(p,.60,y+h/2-.090,-.37,.414,.019,.029,'chrome',.006);
+      boxAt(p,.60,y+h/2-.043,-.348,.095,.023,.003,'blackGlass');
     }
-    obstacle(p,3.43,.57);
+    boxAt(p,-.60,.91,-.317,.587,.005,.003,'shadowGap');
+    obstacle(p,1.80,.60);
   }
   {
-    const p=at('waterfall','Кухонный остров с варочной панелью','Кухня-столовая',0,226,569,0,kitchenSource,'Остров с двумя каменными торцами, высоким барным свесом и цилиндрической вытяжкой. Рисунок камня взят с поверхности острова на стр. 61.');
-    const W=2.08,D=1.10,Y=.893;
+    const pages=[14,23,25,26,55,58],source='Страницы PDF '+pages.join(', ');
+    const attach=(id,name,z,note)=>{
+      const p=at(id,name,'Кухня-столовая',0,342.5,z,-Math.PI/2,source,note);
+      Object.assign(p.userData.record,{pages,status:'Положение по чертежам'});
+      return p;
+    };
+    for(const [id,title,z] of [['washer','Стиральная машина',522.4],['dryer','Сушильная машина',584.3]]){
+      const p=attach(id,title,z,'Отдельное напольное место в хозяйственном ряду. На развёртке машины стоят по сторонам хозяйственной мойки. Перед техникой оставлен обзор для проверки размещения.');
+      p.userData.record.ifcClass='IfcElectricAppliance';
+      boxAt(p,0,.435,0,.583,.852,.555,'lacquer',.026);
+      boxAt(p,0,.764,.279,.564,.153,.015,'white',.006);
+      const dial=cylinder(p,.144,.768,.294,.035,.035,.020,'chrome');dial.rotation.x=Math.PI/2;
+      boxAt(p,-.069,.774,.291,.143,.037,.008,'blackGlass',.004);
+      for(const [rad,depth,finish] of [[.205,.284,'trim'],[.179,.293,'ink'],[.148,.300,'blackGlass']]){
+        const disc=cylinder(p,0,.409,depth,rad,rad,.016,finish,40);disc.rotation.x=Math.PI/2;
+      }
+      boxAt(p,0,1.75,-.015,.592,1.62,.53,'lacquer',.004);
+      obstacle(p,.59,.56);
+    }
+    const sink=attach('laundry-basin','Хозяйственная мойка между машинами',553.5,'Умывальный узел в продольном ряду, отдельный от кухонной мойки. Положение по плану 14 и развёртке 54; вентиляцию и доступ к соединениям согласовать с мебельщиком.');
+    sink.userData.record.ifcClass='IfcSanitaryTerminal';
+    boxAt(sink,0,.374,0,.59,.718,.54,'lacquer',.004);
+    boxAt(sink,0,.813,.256,.588,.16,.022,'lacquer',.003);
+    for (const sign of [-1,1]){
+      boxAt(sink,sign*.253,.877,0,.082,.018,.56,'marble',.002);
+      boxAt(sink,0,.877,sign*.235,.428,.018,.090,'marble',.002);
+    }
+    basin(sink,0,.887,.011,.425,.365,.13,'graphite');
+    faucet(sink,0,.889,-.204);
+    boxAt(sink,0,2.12,-.043,.595,.84,.47,'lacquer',.004);obstacle(sink,.59,.56);
+    const chute=attach('laundry-chute','Приёмник бельепровода и выкатная корзина',616.7,'План и развёртка связывают мастер-душевую с хозяйственным шкафом кухни. Проходка перекрытия и её противопожарное решение требуют отдельного проекта и согласования.');
+    boxAt(chute,0,1.84,-.010,.42,1.39,.38,'lacquer',.004);
+    for(const sx of [-.269,.269])boxAt(chute,sx,.49,-.006,.032,.93,.49,'walnut',.003);
+    boxAt(chute,0,.29,.035,.465,.50,.40,'beige',.023);
+    boxAt(chute,0,.469,.245,.125,.02,.014,'bronze',.004);
+    obstacle(chute,.57,.53);
+    for(const z of [490.3,642.8]){
+      const side=attach(z<500?'laundry-store':'laundry-end','Секция хозяйственного шкафа',z,'Шкаф в ряду с постирочной техникой. Распашные фасады показаны в закрытом положении.');
+      const width=z<500?.60:.38;
+      boxAt(side,0,1.285,0,width,2.55,.56,'lacquer',.005);obstacle(side,width,.56);
+    }
+  }
+  {
+    const p=at('waterfall','Кухонный остров с варочной панелью','Кухня-столовая',0,226,569,0,'Страницы PDF 14, 60, 61, 62','Остров 2100 × 1100 × 860 мм и столешница 20 мм по заказной позиции. Панель и вытяжка смещены к рабочему краю по плану. Рисунок камня взят с визуализации.');
+    const W=2.10,D=1.10,Y=.86;
     boxAt(p,0,Y/2,.10,W-.11,Y-.04,D-.34,'darkOak',.007);
     for(let i=0;i<3;i++)boxAt(p,-W/2+(i+.5)*W/3,.456,.47,W/3-.009,.78,.029,'lacquer',.004);
     for(let i=0;i<56;i++)boxAt(p,-W/2+.059+i*(W-.118)/55,.43,-.271,.012,.79,.014,'darkOak',.003);
     for(let s of [-1,1])boxAt(p,s*(W/2-.023),Y/2,0,.046,Y,D,'marble',.003);
-    boxAt(p,0,Y-.02,0,W,.040,D,'marble',.005);
-    boxAt(p,0,Y+.006,.16,.594,.012,.483,'blackGlass',.005);
-    for(const xx of [-.148,.148])for(const zz of [.048,.274]){
+    boxAt(p,0,Y-.010,0,W,.020,D,'marble',.004);
+    boxAt(p,0,Y+.006,.289,.594,.012,.483,'blackGlass',.005);
+    for(const xx of [-.148,.148])for(const zz of [.175,.403]){
       const ring=object(p,new T.TorusGeometry(.084,.0015,5,40),'trim',xx,Y+.014,zz);ring.rotation.x=Math.PI/2;
     }
     fruitBowl(p,-.67,Y,-.21);
-    cylinder(p,0,2.22,.16,.155,.155,.95,'ink',40);
-    cylinder(p,0,1.738,.16,.150,.150,.014,'shadowGap',40);
-    const halo=object(p,new T.TorusGeometry(.13,.005,8,40),'strip',0,1.726,.16);halo.rotation.x=Math.PI/2;
+    cylinder(p,0,2.22,.289,.155,.155,.95,'ink',40);
+    cylinder(p,0,1.738,.289,.150,.150,.014,'shadowGap',40);
+    const halo=object(p,new T.TorusGeometry(.13,.005,8,40),'strip',0,1.726,.289);halo.rotation.x=Math.PI/2;
     shadow(p,W+.40,D+.53);obstacle(p,W,D);
   }
   {
-    const p=at('bar-seating','Три полубарных стула','Кухня-столовая',0,226,527,0,kitchenSource,'Посадка относительно барного свеса передана по листу мебели. Проверить пространство для ног и выдвижения.');
-    for(const xx of [-.58,0,.58])chair(nested(p,xx,0,0,Math.PI),.644,'taupe',.47);
+    const p=at('bar-seating','Три полубарных стула','Кухня-столовая',0,226,539,0,'Страницы PDF 14, 60, 62','Центры сидений по плану, стулья задвинуты под свес. При столешнице 860 мм в модели принят верх сиденья около 650 мм, фактическое изделие выбирается после примерки посадки.');
+    for(const xx of [-.58,0,.58])chair(nested(p,xx,0,0,Math.PI),.593,'taupe',.47);
   }
   {
-    const p=at('hearth','Каменная консоль биокамина','Кухня-столовая',0,226,491,0,kitchenSource,'Декоративный объём по листу мебели. Выбор и возможность эксплуатации изделия требуют отдельной проверки.');
-    boxAt(p,0,.383,0,2.08,.766,.291,'marble',.008);boxAt(p,0,.772,0,1.58,.013,.097,'ink',.003);
-    for(const v of [-1,1])boxAt(p,0,.844,v*.058,1.67,.135,.004,new T.MeshStandardMaterial({color:0xcecec5,transparent:true,opacity:.22,roughness:.12,depthWrite:false}));
-    shadow(p,2.35,.67);obstacle(p,2.08,.29);
+    const p=at('hearth','Консоль камина · заказная позиция кухни','Кухня-столовая',0,226,491,0,'Страницы PDF 14, 60, 61','По деталировке габарит 2100 × 300 × 860 мм, указана паровая модель Airtone Vepo 2100; на плане мебели подписан биокамин. До заказа согласовать тип, паспорт, питание и обслуживание.');
+    boxAt(p,0,.430,0,2.10,.860,.300,'marble',.008);boxAt(p,0,.866,0,2.04,.013,.097,'ink',.003);
+    for(const v of [-1,1])boxAt(p,0,.938,v*.058,2.04,.135,.004,new T.MeshStandardMaterial({color:0xcecec5,transparent:true,opacity:.22,roughness:.12,depthWrite:false}));
+    shadow(p,2.35,.67);obstacle(p,2.10,.30);
   }
   {
     const p=at('dining','Столовая группа на восемь мест','Кухня-столовая',0,203,393,0,kitchenSource,'Стол с деревянным верхом, мягкие стулья с обхватывающей спинкой и светильник над столом по стр. 63.');
@@ -445,59 +491,8 @@
     for(let i=0;i<8;i++){const a=i*Math.PI/4;
       bar(p,[x+.034*Math.cos(a),last+.035,z+.034*Math.sin(a)],[x+.034*Math.cos(a),last+.174,z+.034*Math.sin(a)],.0024,'brass')}
   }
-  {
-    const p=at('living-sofa','Модульный диван с шезлонгом','Гостиная',0,329,211,0,livingSource,'Раскладка продольных модулей по плану, низкий силуэт, оттоманка и текстиль по стр. 68–70.');
-    const len=4.02;
-    boxAt(p,0,.084,0,.78,.14,len-.1,'darkOak',.055);
-    boxAt(p,0,.208,0,.91,.265,len,'beige',.096);
-    for(let i=0;i<4;i++){
-      const z=(i-1.5)*.983,d=i===0?1.56:.94;
-      boxAt(p,(d-.94)*.49+.033,.367,z,d,.225,.966,'beige',.092);
-            const half=(d-.94)*.49+.033,face=half+d*.5-.013;
-      arc(p,[[face-.075,.390,z-.461],[face-.009,.391,z-.439],[face,.391,z-.365],[face,.391,z+.367],[face-.009,.391,z+.434],[face-.071,.390,z+.462]],.0025,'taupe',34);
-      const back=boxAt(p,-.382,.596,z,.238,.48,.962,'beige',.086);back.rotation.z=.055;
-      if(i!==2){
-        const g=nested(p,-.205,.624,z+.084,Math.PI/2+.055*(i-1));
-        const pp=pillow(g,0,0,0,.68,.477,.157,i===1?'taupe':'ivoryFabric',-.265);pp.rotation.z=(i-1)*.076;
-      }
-    }
-    boxAt(p,-.005,.413,1.999,.94,.415,.158,'beige',.075);
-    const floorLamp=nested(p,-.412,0,1.62);cylinder(floorLamp,0,.025,0,.21,.22,.05,'ink');
-    arc(floorLamp,[[0,.035,0],[0,.98,0],[.074,1.69,-.015],[.46,1.995,-.13],[.88,1.99,-.18],[.981,1.750,-.19]],.014,'ink',26);
-    vessel(floorLamp,.98,1.59,-.19,[[.188,0],[.186,.014],[.153,.089],[.074,.156],[.018,.167]],'ink');
-    cylinder(floorLamp,.981,1.589,-.19,.176,.176,.005,'lamp');
-    shadow(p,1.41,4.47);obstacle(p,.90,4.02);
-  }
-  {
-    const p=at('living-rug','Фактурный ковёр и приставные столики','Гостиная',0,386,224,0,livingSource,'Ориентация ковра по листу мебели. Образец рисунка взят с ковра на стр. 67.');
-    const G=new T.PlaneGeometry(1.40,3.08),rug=object(p,G,'rug',-.06,.0035,0);rug.rotation.x=-Math.PI/2;rug.userData.keepUV=true;
-    const tab=nested(p,-.48,0,1.61);
-    cylinder(tab,0,.024,0,.148,.159,.042,'ink');bar(tab,[0,.016,0],[0,.498,0],.018,'ink');cylinder(tab,0,.51,0,.236,.236,.022,'darkOak');
-    pottery(tab,-.046,.522,0,.36,'ivory');cup(tab,.082,0,.522);
-  }
-  {
-    const p=at('media','ТВ-панель, витрина и подвесная тумба','Гостиная',0,451,228,-Math.PI/2,livingSource,'Композиция по развёрткам и визуализации на стр. 71. Рисунок камня взят из палитры квартиры.');
-    // The front of this assembly faces west towards the sofa.
-    boxAt(p,0,1.30,0,2.67,2.54,.055,'marble');
-    boxAt(p,0,1.31,.049,2.66,1.36,.084,'lacquer',.009);
-    boxAt(p,0,2.012,.078,2.63,.013,.012,'strip');
-    const low=nested(p,0,.21,.178,Math.PI);counter(low,2.60,.34,.29,4,'lacquer');
-    boxAt(p,0,.577,.151,2.61,.028,.36,'marble');
-    screen(p,0,1.347,.102,1.57,.884);
-    boxAt(p,0,.613,.20,.88,.056,.065,'ink',.008);
-    pottery(p,.99,.601,.19,.41,'ivory');
-    const shelf=nested(p,1.67,0,.038);
-    boxAt(shelf,0,1.29,-.016,.558,2.49,.052,'marble');
-    for(const xx of [-.299,.299])boxAt(shelf,xx,1.28,.106,.032,2.50,.284,'ink');
-    for(let i=0;i<7;i++){
-      const sy=.16+i*.382;boxAt(shelf,0,sy,.103,.62,.025,.29,'darkOak');
-      if(i>0&&i<6){boxAt(shelf,0,sy-.016,.139,.55,.007,.008,'strip');if(i%2)books(shelf,-.214,sy+.014,.084,9);else pottery(shelf,0,sy+.015,.104,.71,'graphite')}
-    }
-  }
-  {
-    const p=at('lounge-palms','Растения у гостиной','Гостиная',0,299,367,0,livingSource,'Свободно стоящее растение у дивана воспроизводит характер кадра на стр. 67.');
-    leafPlant(p,1.29);
-  }
+  window.LivingLayouts.build({at,item,object,boxAt,bar,arc,ball,cylinder,vessel,nested,pillow,shadow,pottery,cup,
+    books,leafPlant,screen,obstacle,obstacles,track,drapes});
   function bedding(p,w,master){
     shadow(p,w+.61,2.65);
     const col=master?'ivoryFabric':'taupe';
@@ -522,10 +517,19 @@
     for(const s of [-1,1]){
       const k=nested(p,s*w*.241,.608,-.734,s*.072);
       const pillowMesh=pillow(k,0,.012,0,w*.449,.217,.436,master?'ivoryFabric':'taupe',-.21);pillowMesh.rotation.z=s*.036;
-      const x=s*(w/2+.325);
-      boxAt(p,x,.354,-.796,.467,.247,.378,master?'lacquer':'white',.04);
-      for(const k of [-1,1])bar(p,[x+k*.151,.240,-.823],[x+k*.176,.014,-.782],.016,'darkOak');
-      boxAt(p,x,.478,-.792,.398,.008,.316,'darkOak',.003);
+      const x=s*(master?w/2+.325:.85+.29);
+      if(master){
+        boxAt(p,x,.354,-.796,.467,.247,.378,'lacquer',.04);
+        for(const k of [-1,1])bar(p,[x+k*.151,.240,-.823],[x+k*.176,.014,-.782],.016,'darkOak');
+        boxAt(p,x,.478,-.792,.398,.008,.316,'darkOak',.003);
+      }else{
+        boxAt(p,x,.40,-.865,.58,.40,.40,'white',.006);
+        for(const y of [.30,.50]){
+          boxAt(p,x,y,-.663,.575,.195,.009,'lacquer',.002);
+          boxAt(p,x,y+.085,-.656,.134,.009,.009,'ink',.002);
+        }
+        wetObstacle(p,x,-.865,.58,.40);
+      }
       lampPendant(p,x,-.807,.99+s*.077);if(master&&s<0){books(p,x-.11,.485,-.815,2,true);cup(p,x+.078,-.782,.488);}
     }
   }
@@ -534,7 +538,8 @@
     bedding(p,1.81,true);obstacle(p,1.89,2.08);
   }
   {
-    const p=at('child-bed','Детская · кровать с тумбами','Детская спальня',1,383,151,0,childSource,'Мягкое изголовье, свободная по краям заправка, пара подвесов по стр. 117.');
+    const p=at('child-bed','Детская · кровать с подвесными тумбами','Детская спальня',1,383,151,0,'Стр. PDF 16, 18, 20, 112, 116–118','Поз. 31–32. По обе стороны изголовья подвесные белые тумбы по 580 × 400 мм с двумя ящиками. Низ тумб на 200 мм от чистого пола по развёртке.');
+    p.userData.record.pages=[16,18,20,112,116,117,118];
     bedding(p,1.53,false);obstacle(p,1.64,2.05);
   }
   function headwall(p,w,master){
@@ -550,11 +555,30 @@
     headwall(child,3.26,false);
   }
   {
-    const p=at('master-tv','ТВ-панель и комод','Мастер-спальня',1,348,533,-Math.PI/2,upperSource,'Подвесная белая тумба и телевизор по развёртке мастер-спальни.');
-    boxAt(p,0,1.41,0,1.75,2.47,.032,'greige');screen(p,0,1.49,.06,1.19,.671);
-    const c=nested(p,0,.318,.157,Math.PI);counter(c,1.71,.32,.31,3,'lacquer');pottery(p,.68,.647,.19,.43,'ivory');
-    const tv=at('child-screen','Телевизор на стене','Детская спальня',1,358,248,Math.PI,childSource,'Расположение по визуализациям 116–118.');
-    screen(tv,0,1.44,0,1.11,.626);
+    const p=item('master-tv','Мастер-спальня · комод и ТВ 60″','Мастер-спальня',1,489.5,761,-Math.PI/2,'Стр. PDF 16, 18, 20, 95, 97–101','Поз. 28. Подвесной комод 2300 × 400 × 556 мм с девятью ящиками. На развёртке под комодом оставлено 250 мм.');
+    p.userData.record.pages=[16,18,20,95,97,98,99,100,101];
+    screen(p,0,1.50,.042,1.328,.747);
+    boxAt(p,0,.528,.201,2.30,.556,.40,'lacquer',.006);
+    for(let i=0;i<3;i++)for(let row=0;row<3;row++)
+      boxAt(p,(i-1)*2.30/3,.25+(row+.5)*.556/3,.403,2.30/3-.004,.556/3-.004,.006,'lacquer',.002);
+    wetObstacle(p,0,.20,2.30,.40);
+    const tv=item('child-screen','Детская · телевизор 60″','Детская спальня',1,495,365,Math.PI,'Стр. PDF 16, 18, 113, 116–118','Экран на южной стене над подвесной тумбой, рядом с дверью в холл.');
+    tv.userData.record.pages=[16,18,113,116,117,118];screen(tv,0,1.20,.038,1.328,.747);
+    const media=item('child-media-console','Детская · подвесная ТВ-тумба','Детская спальня',1,495,365,Math.PI,'Стр. PDF 18, 20, 113, 116–118','Поз. 33. Подвесная тумба 2000 × 430 мм вдоль стены у входа; фасады по развёртке и ведомости.');
+    media.userData.record.pages=[18,20,113,116,117,118];
+    boxAt(media,0,.394,.216,2.0,.366,.43,'lacquer',.012);
+    for(let i=0;i<4;i++)boxAt(media,(i-1.5)*.50,.394,.43,.496,.36,.009,'lacquer',.003);
+    wetObstacle(media,0,.215,2.0,.43);
+    const desk=item('child-desk','Детская · консоль SAKARI','Детская спальня',1,731,326,-Math.PI/2,'Стр. PDF 16, 18, 20, 112, 118','Поз. 35. Два выдвижных ящика, 1000 × 350 × 150 мм. Верх консоли на 850 мм от чистого пола по развёртке.');
+    desk.userData.record.pages=[16,18,20,112,118];
+    boxAt(desk,0,.775,.176,1.0,.150,.35,'lacquer',.006);
+    for(const x of [-.25,.25]){
+      boxAt(desk,x,.775,.352,.494,.144,.009,'lacquer',.003);
+      cylinder(desk,x,.775,.362,.008,.008,.014,'bronze').rotation.x=Math.PI/2;
+    }
+    wetObstacle(desk,0,.175,1,.35);
+    const seat=item('child-desk-chair','Детская · стул у консоли','Детская спальня',1,693,326,-Math.PI/2,'Стр. PDF 16, 18, 20, 118','Поз. 34. У рабочего места нарисован один стул; ведомость указывает два. Количество для заказа нужно согласовать.');
+    seat.userData.record.pages=[16,18,20,118];chair(seat,.445,'taupe',.47);obstacle(seat,.47,.48);
   }
   // Finish each plan cell only once. Clipping the combined orthogonal footprint
   // to the actual slab rectangles preserves the stair opening on the upper level.
@@ -588,11 +612,30 @@
       cover.get(room).push([a,b,c,d]);
     }
     for(const [room,cells] of cover){
-      const bath=['Санузел','Душевая','Ванная'].includes(room),sauna=room==='Парная';
-      const description=bath?(room==='Душевая'?'Керамогранит 60 × 60':'Керамогранит · пол'):sauna?'Керамогранит под дерево':'Виниловое покрытие · дуб';
-      const p=item('floor-'+f+'-'+String(cover.size)+'-'+cells[0][0]+'-'+cells[0][1],description,room,f,450,550,0,'Планы полов, листы 26–27 (стр. PDF 27–28).','Границы по контурам планов, раскладка и оттенок ориентировочные. Поправки к обмеру, швы и подрезку сверить по месту.','finishes');
-      const pos=[],uv=[],idx=[];
+      const bath=['Санузел','Душевая','Ванная'].includes(room);
+      const tile={
+        'Санузел':['ROCERSA Stonehenge White RC 60 × 120 см','washStone',1.20,.60],
+        'Ванная':['Cersanit Combination · бежевый','ivory',.44,.20],
+        'Душевая':['Atlas Concorde Empire Lasa 60 × 60 см','ivory',.60,.60],
+        'Парная':['Italon Loft Honey · под дерево','walnut',.20,1.60]
+      }[room];
+      const description=tile?tile[0]:'Виниловое покрытие · дуб';
+      const p=item('floor-'+f+'-'+String(cover.size)+'-'+cells[0][0]+'-'+cells[0][1],description,room,f,450,550,0,'Планы полов, листы 26–27 (стр. PDF 27–28).','Материал по легенде плана. Раскладка швов схематична. До заказа сверить формат производителя, направление, подрезку и количество по этому помещению.','finishes');
+      const cutouts=f?[[495,849,661,891],[499,797,528,849],[350,966,412,990],[738,646,765,745.6]]:[[496,758,544,848],[490,848,655,891]];
+      // Keep original element IDs (and notes) when rectangular shaft and
+      // installation footprints clip the visible finish into smaller polygons.
+      const surfaces=[];
       for(const [a,b,c,d] of cells){
+        if(!tile){surfaces.push([a,b,c,d]);continue}
+        const xs=[a,...new Set(cutouts.flatMap(r=>[r[0],r[2]]).filter(x=>x>a&&x<c)),c].sort((v,w)=>v-w);
+        const zs=[b,...new Set(cutouts.flatMap(r=>[r[1],r[3]]).filter(z=>z>b&&z<d)),d].sort((v,w)=>v-w);
+        for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){
+          const x=(xs[i-1]+xs[i])/2,z=(zs[j-1]+zs[j])/2;
+          if(!cutouts.some(([left,top,right,bottom])=>x>left&&x<right&&z>top&&z<bottom))surfaces.push([xs[i-1],zs[j-1],xs[i],zs[j]]);
+        }
+      }
+      const pos=[],uv=[],idx=[];
+      for(const [a,b,c,d] of surfaces){
         const start=pos.length/3;
         for(const [px,pz] of [[a,b],[c,b],[c,d],[a,d]]){
           const x=(px-450)*unit,z=(pz-550)*unit;
@@ -601,15 +644,15 @@
         idx.push(start,start+2,start+1,start,start+3,start+2);
       }
       const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
-      const mesh=object(p,geo,bath?'ivory':sauna?'walnut':'oak');mesh.userData.keepUV=true;
-      if(bath)wallJoints(p,cells);
+      const mesh=object(p,geo,tile?tile[1]:'oak');mesh.userData.keepUV=true;
+      if(tile)wallJoints(p,surfaces,tile[2],tile[3]);
     }
   }
-  function wallJoints(p,cells){
+  function wallJoints(p,cells,stepX,stepZ){
     for(const [a,b,c,d] of cells){
       const l=(a-450)*unit,r=(c-450)*unit,t=(b-550)*unit,u=(d-550)*unit;
-      for(let x=Math.ceil(l/.60)*.60;x<r;x+=.60)boxAt(p,x,-.0007,(t+u)/2,.0016,.0007,u-t,'taupe');
-      for(let z=Math.ceil(t/1.20)*1.20;z<u;z+=1.20)boxAt(p,(l+r)/2,-.0007,z,r-l,.0007,.0017,'taupe');
+      for(let x=Math.ceil(l/stepX)*stepX;x<r;x+=stepX)boxAt(p,x,-.0007,(t+u)/2,.0016,.0007,u-t,'taupe');
+      for(let z=Math.ceil(t/stepZ)*stepZ;z<u;z+=stepZ)boxAt(p,(l+r)/2,-.0007,z,r-l,.0007,.0017,'taupe');
     }
   }
   fitFloors(0); fitFloors(1);
@@ -666,7 +709,7 @@
     }
   }
   for(const [id,name,f,px,pz,w,d,ref] of [
-    ['k','Кухня-столовая',0,321,819,2.87,2.75,61],['l','Гостиная',0,519,354,2.35,4.93,67],
+    ['k','Кухня-столовая',0,321,819,2.87,2.75,61],
     ['m','Мастер-спальня',1,329,722,2.95,2.25,99],['d','Детская спальня',1,519,244,2.40,2.52,117],
     ['h','Холл',1,508,482,1.96,1.80,83],['v','Ванная',1,686,716,.79,2.06,91],['e','Прихожая',0,706,714,.66,.83,47]
   ]){
@@ -691,68 +734,315 @@
   }
   function wallPanel(p,w,h,material,light){
     boxAt(p,0,h/2,0,w,h,.022,material,.003);
-    const spacing=material==='ivory'?.61:.48;
+    const spacing=material==='ivory'||material==='washStone'||material==='suiteStone'?.60:.48;
     for(let xx=-w/2+spacing;xx<w/2-.02;xx+=spacing)boxAt(p,xx,h/2,.013,.0016,h,.003,'taupe');
     if(light){boxAt(p,0,h-.008,.022,w-.018,.011,.012,'strip');wash(p,0,h-.019,.025,w-.015,.54)}
   }
-  {
-    const p=item('bath-end','Мраморная облицовка ванной','Ванная',1,686,881,Math.PI,'Стр. PDF 88–93','Светлая облицовка с прожилками и подсветка. Образец фактуры выделен с поверхности стен на стр. 91.','finishes');
-    wallPanel(p,1.75,2.65,'ivory',true);
-    const side=item('bath-side','Боковая облицовка у ванны','Ванная',1,757,813,-Math.PI/2,'Стр. PDF 88–93','Акцентная стена в зоне ванны по визуализации. Подтвердить раскрой по развёрткам.','finishes');
-    wallPanel(side,1.71,2.65,'ivory',true);
-    const other=item('bath-vanitywall','Облицовка в зоне умывальника','Ванная',1,730,679,-Math.PI/2,'Стр. PDF 88–93','Панель у раковины на участке до выступа.','finishes');
-    wallPanel(other,1.74,2.65,'ivory',true);
-    const tub=at('bathtub','Встроенная ванна','Ванная',1,526,564,0,'Стр. PDF 16, 24–26, 88–93','Положение по листу 15. Чаша модeльная, выпуск, наполнение и съёмный экран проверить по выбранному изделию.');
-    const W=.695,D=1.63,H=.536;
-    for(const s of [-1,1]){
-      boxAt(tub,s*(W/2-.009),H/2,0,.018,H,D,'lacquer',.005);
-      boxAt(tub,0,H/2,s*(D/2-.009),W,H,.018,'lacquer',.005);
+  // Centres and wall faces are digitised in the furniture plans' 1200 px frame.
+  // Local +Z points into a room when an assembly is attached to a wall.
+  const wetSheets = {
+    lower: [14,23,25,26,52,53,54],
+    bath: [16,24,25,26,88,89,90,91,92,93],
+    suite: [16,24,25,26,102,103,104,105],
+    sauna: [9,16,24,33,89,92,93]
+  };
+  function wetItem(id,name,room,f,x,z,rotation,sheets,note,ifcClass='IfcFurniture',stage='interior'){
+    const source='Страницы PDF '+sheets.join(', ');
+    const p=at(id,name,room,f,x,z,rotation,source,note,stage);
+    Object.assign(p.userData.record,{pages:sheets,ifcClass,status:'Положение по чертежам'});
+    return p;
+  }
+  function wetObstacle(p,x,z,w,d){
+    const center=new T.Vector3(x,0,z).applyAxisAngle(new T.Vector3(0,1,0),p.rotation.y).add(p.position);
+    const c=Math.abs(Math.cos(p.rotation.y)),s=Math.abs(Math.sin(p.rotation.y));
+    const dx=(c*w+s*d)/unit/2,dz=(s*w+c*d)/unit/2;
+    const px=center.x/unit+450,pz=center.z/unit+550;
+    obstacles.push({a:px-dx,b:pz-dz,c:px+dx,d:pz+dz,f:p.userData.record.level,g:2,id:p.userData.record.id});
+  }
+  const wetGlass=new T.MeshStandardMaterial({name:'Душевое стекло',color:0xb8d3ce,metalness:.08,roughness:.105,transparent:true,opacity:.115,depthWrite:false,side:T.DoubleSide});
+  const saunaGlass=new T.MeshStandardMaterial({name:'Тонированное стекло парной',color:0x59423d,metalness:.10,roughness:.13,transparent:true,opacity:.37,depthWrite:false,side:T.DoubleSide});
+  function framedPane(p,x,z,w,h,angle,glass,frame,start=.023,handle=false){
+    const panel=nested(p,x,start,z,angle),edge=.014;
+    boxAt(panel,0,h/2,0,w-.016,h-.014,.008,glass);
+    for(const k of [-1,1]){
+      boxAt(panel,k*(w/2-edge/2),h/2,0,edge,h,.021,frame);
+      boxAt(panel,0,(k+1)/2*(h-edge)+edge/2,0,w-edge*2,edge,.021,frame);
     }
-    basin(tub,0,H,0,W,D,.333,'porcelain');
-    const mixer=nested(tub,.32,.625,.47,-Math.PI/2);bar(mixer,[0,0,.001],[0,0,.16],.014,'ink');
-    boxAt(mixer,.12,0,.006,.153,.07,.027,'ink',.008);
-    arc(mixer,[[.12,0,.042],[.16,-.41,.141],[.24,-.38,.112],[.25,.207,.03]],.007,'ink');
-    bar(mixer,[.25,.20,.03],[.25,.321,.037],.018,'ink');
-    shadow(tub,.86,1.82);obstacle(tub,W,D);
+    if(handle){
+      const offset=w/2-.063;
+      for(const y of [.89,1.10])bar(panel,[offset,y,-.009],[offset,y,-.055],.007,frame);
+      bar(panel,[offset,.88,-.055],[offset,1.11,-.055],.009,frame);
+    }
+    // Narrow strips follow an angled leaf instead of blocking the usable
+    // triangular space on either side of one large axis-aligned box.
+    const c=Math.cos(angle),s=Math.sin(angle);
+    const pieces=Math.abs(c*s)>.02?Math.ceil(w/.08):1;
+    const width=Math.abs(c)*w/pieces+Math.abs(s)*.012;
+    const depth=Math.abs(s)*w/pieces+Math.abs(c)*.012;
+    for(let i=0;i<pieces;i++){
+      const offset=((i+.5)/pieces-.5)*w;
+      wetObstacle(p,x+c*offset,z-s*offset,width,depth);
+    }
   }
-  function vanity(id,room,f,x,z,rot,ref){
-    const p=at(id,'Умывальник, тумба и зеркало',room,f,x,z,rot,ref,'Положение и палитра по альбому, ниша и подключения уточняются под паспорт изделия.');
-    boxAt(p,0,.54,.014,.69,.39,.376,'lacquer',.035);
-    boxAt(p,0,.542,.206,.637,.006,.006,'taupe');
-    basin(p,0,.768,.038,.72,.40,.109,'porcelain');
-    boxAt(p,0,.695,.237,.708,.132,.025,'porcelain',.011);
-    const mirror=cylinder(p,0,1.47,-.133,.303,.303,.021,'mirror',64);mirror.rotation.x=Math.PI/2;
-    const ring=object(p,new T.TorusGeometry(.307,.008,8,70),'ink',0,1.470,-.128);
-    const led=object(p,new T.TorusGeometry(.319,.007,8,70),'strip',0,1.470,-.141);
-    faucet(p,.126,.776,-.098);
-    const soap=cylinder(p,-.24,.834,-.051,.031,.032,.115,'bronze');cylinder(p,-.24,.908,-.051,.012,.013,.028,'ink');
+  // Deck and bowl share the same open rim. Superellipse rings reproduce the
+  // broad flat ledge of the bathtub and the softer radius of the basin's well.
+  function openBowl(p,x,z,y,w,d,h,material){
+    const segments=48,vertices=[],uv=[],indices=[];
+    const rim=Math.min(.063,w*.095,d*.12);
+    const rings=[[w,d,y,15],[w-rim*2,d-rim*2,y,4.0],
+      [w-rim*2-.014,d-rim*2-.014,y-.024,4],
+      [(w-rim*2)*.80,(d-rim*2)*.87,y-h+.023,3.8],
+      [(w-rim*2)*.69,(d-rim*2)*.76,y-h,3.4]];
+    for(const [width,depth,yy,power] of rings){
+      for(let j=0;j<segments;j++){
+        const a=j*2*Math.PI/segments,c=Math.cos(a),s=Math.sin(a);
+        const xx=x+Math.sign(c)*Math.pow(Math.abs(c),2/power)*width/2;
+        const zz=z+Math.sign(s)*Math.pow(Math.abs(s),2/power)*depth/2;
+        vertices.push(xx,yy,zz);uv.push(xx,zz);
+      }
+    }
+    for(let i=0;i<rings.length-1;i++)for(let j=0;j<segments;j++){
+      const a=i*segments+j,b=i*segments+(j+1)%segments;
+      indices.push(a,a+segments,b,b,a+segments,b+segments);
+    }
+    const center=vertices.length/3,base=(rings.length-1)*segments;
+    vertices.push(x,y-h,z);uv.push(x,z);
+    for(let j=0;j<segments;j++)indices.push(base+j,center,base+(j+1)%segments);
+    const mesh=new T.BufferGeometry();
+    mesh.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    mesh.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    mesh.setIndex(indices);mesh.computeVertexNormals();object(p,mesh,material);
   }
-  vanity('vanity-upper','Ванная',1,508,441,-Math.PI/2,'Стр. PDF 16, 88–93');
-  vanity('vanity-entry','Санузел',0,391,500,0,'Стр. PDF 14, 52–54');
-  vanity('vanity-suite','Душевая',1,345,620,-Math.PI/2,'Стр. PDF 16, 102–105');
-  function wc(id,room,f,x,z,angle,ref){
-    const p=at(id,'Подвесной унитаз',room,f,x,z,angle,ref,'Габарит сантехнического прибора приблизительный. Проверить по паспорту инсталляции и чаши.');
-    ball(p,0,.298,.03,.181,.123,.237,'porcelain');
-    boxAt(p,0,.355,-.055,.33,.137,.259,'porcelain',.041);
-    const lid=ball(p,0,.421,.042,.170,.025,.215,'porcelain');lid.rotation.x=-.035;
-    boxAt(p,0,.886,-.221,.195,.103,.011,'ink',.007);
-    for(const xx of [-.039,.043])boxAt(p,xx,.885,-.214,.044,.035,.003,'smoked',.006);
-    shadow(p,.47,.57,0,.04);
+  function sanitaryTap(p,x,y,z){
+    boxAt(p,x,y,z+.006,.16,.065,.016,'ink',.014);
+    bar(p,[x-.037,y,z+.002],[x-.037,y,z+.162],.010,'ink');
+    bar(p,[x-.037,y,z+.16],[x-.037,y-.036,z+.16],.010,'ink');
+    bar(p,[x+.041,y,z+.012],[x+.041,y,z+.054],.015,'ink');
+    bar(p,[x+.041,y,z+.052],[x+.041,y-.045,z+.052],.006,'ink');
   }
-  wc('wc-lower','Санузел',0,410,539,Math.PI/2,'Стр. PDF 14, 52–54');
-  wc('wc-upper','Ванная',1,512,491,-Math.PI/2,'Стр. PDF 16, 88–93');
-  wc('wc-suite','Душевая',1,284,649,0,'Стр. PDF 16, 102–105');
+  function mixerAndHose(p,x,y,z,orientation,wide=true){
+    const m=nested(p,x,y,z,orientation);
+    boxAt(m,0,0,.009,wide?.24:.061,.073,.018,'ink',.009);
+    const positions=wide?[-.060,.064]:[0];
+    for(const xx of positions)bar(m,[xx,0,.015],[xx,0,.054],.019,'ink');
+    const hx=wide?.167:.052;
+    bar(m,[hx,.078,.01],[hx,.078,.054],.013,'ink');
+    arc(m,[[hx,.027,.063],[hx+.048,-.21,.102],[hx+.035,-.44,.115],
+      [hx-.028,-.47,.112],[hx-.084,-.28,.085],[hx-.075,-.020,.054]],.006,'ink',19);
+    bar(m,[hx,.039,.060],[hx,.205,.083],.012,'ink');
+  }
+  function rainHead(p,x,z,y){
+    cylinder(p,x,y+.048,z,.019,.019,.074,'ink');
+    boxAt(p,x,y,z,.265,.022,.265,'ink',.007);
+    for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++)
+      cylinder(p,x+i*.039,y-.012,z+j*.039,.003,.003,.003,'trim',6);
+  }
+  const enclosedShowers=[
+    {id:'entry',name:'Душевая зона первого этажа',room:'Санузел',floor:0,x:393,z:501.7,w:.97,d:.782,side:1,sheets:wetSheets.lower,control:1.05},
+    {id:'suite',name:'Душевая зона при мастер-спальне',room:'Душевая',floor:1,x:330.3,z:654.5,w:.955,d:.871,side:-1,sheets:wetSheets.suite,control:1.00}
+  ];
+  for(const a of enclosedShowers){
+    const p=wetItem('shower-'+a.id,a.name,a.room,a.floor,a.x,a.z,0,a.sheets,
+      'Площадка, линейный лоток, потолочный и ручной душ. Контур по плану. Поз. 7–9 повторены в двух помещениях; комплектность и высоту трапа сверить до разводки.','IfcSanitaryTerminal');
+    const wall=-a.side*a.w/2;
+    const surface=a.floor?'suiteStone':'washStone';
+    boxAt(p,0,.014,0,a.w,.022,a.d,surface,.004);
+    boxAt(p,wall+a.side*.088,.027,0,.055,.006,a.d*.71,'ink');
+    boxAt(p,wall+a.side*.088,.031,0,.041,.002,a.d*.71-.011,surface);
+    const lining=wetItem('tile-'+a.id,'Облицовка душевой зоны',a.room,a.floor,a.x,a.z,0,a.sheets,
+      'Две поверхности душа по развёрткам. Рисунок плитки оцифрован с соответствующего вида из альбома.','IfcCovering','finishes');
+    wallPanel(nested(lining,wall+a.side*.015,0,0,a.side*Math.PI/2),a.d,levelHeight[a.floor]-.052,surface,false);
+    wallPanel(nested(lining,0,0,-a.side*(a.d/2-.019),a.side===1?0:Math.PI),a.w,levelHeight[a.floor]-.052,surface,false);
+    rainHead(p,0,0,levelHeight[a.floor]-.122);
+    mixerAndHose(p,wall+a.side*.027,a.control,0,a.side*Math.PI/2);
+    const screen=wetItem('screen-'+a.id,'Стеклянное ограждение душа',a.room,a.floor,a.x,a.z,0,a.sheets,
+      'Чёрный профиль по визуализациям. Для виртуального прохода створка показана открытой вдоль боковой стенки. Исполнение, ход и ширину в свету согласовать после облицовки.','IfcDoor');
+    // Free long side is east of the lower tray and west of the suite tray.
+    // The corner return faces the central part of the room in each case.
+    const sx=a.side*a.w/2,returnZ=a.side*a.d/2,doorW=a.d-.16;
+    framedPane(screen,0,returnZ,a.w,2.01,0,wetGlass,'ink');
+    framedPane(screen,sx,returnZ-a.side*.075,.15,2.01,Math.PI/2,wetGlass,'ink');
+    framedPane(screen,sx-a.side*doorW/2,-returnZ+a.side*.018,doorW,2.01,0,wetGlass,'ink',.023,true);
+  }
   {
-    const p=at('sauna-benches','Полки и деревянная обшивка','Парная',1,414,529,0,'Стр. PDF 16, 88–93','Декоративная модель полков. Условия размещения, тепловая защита и безопасные расстояния согласуются со специалистами.');
-    for(let i=0;i<6;i++)boxAt(p,-.56+i*.069,.527,0,.062,.048,1.60,'oak',.008);
-    for(let i=0;i<6;i++)boxAt(p,0,.806,-.65+i*.065,1.13,.049,.059,'oak',.007);
-    const wall=nested(p,-.611,0,0,Math.PI/2);
-    for(let i=0;i<24;i++)boxAt(wall,0,.097+i*.097,0,1.64,.093,.022,'oak',.008);
-    boxAt(wall,0,.825,.016,1.60,.009,.012,'strip');
-    shadow(p,1.29,1.82);
+    const p=wetItem('shower-bath','Открытый душ рядом с ванной','Ванная',1,491.5,600.2,0,wetSheets.bath,
+      'Отдельное место для душа на общем полу, дальше по ванной за входом в парную. Поз. 13, 19, 20. Смеситель на торцевой стене, квадратный трап на оси перед ванной. Отметку выпуска и уклоны уточнить в рабочем проекте.','IfcSanitaryTerminal');
+    const drainZ=(558.9-600.2)*stationScale;
+    boxAt(p,0,.010,drainZ,.137,.010,.137,'ink',.002);
+    boxAt(p,0,.016,drainZ,.121,.005,.121,'ivory',.002);
+    rainHead(p,0,0,levelHeight[1]-.122);
+    mixerAndHose(p,0,1.10,.146,Math.PI);
   }
   {
-    const p=at('study','Кабинет в холле · стол и кресло','Холл',1,333,367,-.50,'Стр. PDF 16, 80–87','Рабочая зона в холле с открытыми полками по стр. 83–85.');
+    const p=wetItem('bath-end','Мраморная облицовка ванной','Ванная',1,510.5,608.2,Math.PI,wetSheets.bath,
+      'Торцевая стена образует нишу рядом с ванной. Тёплая подсветка и рисунок плит по визуализации.','IfcCovering','finishes');
+    wallPanel(p,1.30,2.65,'ivory',true);
+    const side=wetItem('bath-side','Боковая облицовка у ванны','Ванная',1,541.5,564.7,-Math.PI/2,wetSheets.bath,
+      'Облицовка вдоль длинного борта ванны. Раскладку уточнить по обмеру.','IfcCovering','finishes');
+    wallPanel(side,1.73,2.65,'ivory',true);
+    const other=wetItem('bath-vanitywall','Облицовка у умывальника и инсталляции','Ванная',1,522.5,469.5,-Math.PI/2,wetSheets.bath,
+      'На участке до уступа — круг зеркала, на участке над инсталляцией — скрытый ревизионный люк.','IfcCovering','finishes');
+    wallPanel(other,1.81,2.65,'ivory',true);
+    const tub=wetItem('bathtub','Прямоугольная ванна NTBagno Trieste 180 × 76 см','Ванная',1,522.5,562.5,0,wetSheets.bath,
+      'Поз. 11, 12. Ванна вдоль правой на плане стены, наполнение с короткого торца. Длину 1800 и ширину 760 мм даёт ведомость. Перед заказом сверить нишу, занос, ревизионный экран и нагрузку наполненной ванны.','IfcSanitaryTerminal');
+    const W=.76,D=1.8,H=.60;
+    for(const s of [-1,1]){
+      boxAt(tub,s*(W/2-.010),H/2,0,.020,H,D,'lacquer',.005);
+      boxAt(tub,0,H/2,s*(D/2-.010),W-.034,H,.020,'lacquer',.005);
+    }
+    openBowl(tub,0,0,H,W,D,.383,'porcelain');
+    cylinder(tub,0,H-.378,-.48,.027,.027,.006,'chrome');
+    const mixer=nested(tub,.08,H+.02,-D/2+.065,0);
+    bar(mixer,[0,0,0],[0,.12,0],.014,'ink');bar(mixer,[0,.12,0],[0,.12,.17],.013,'ink');
+    boxAt(mixer,.078,.022,0,.056,.046,.048,'ink',.006);
+    shadow(tub,W+.07,D+.09);obstacle(tub,W,D);
+  }
+  function vanity(id,suite,x,z){
+    const room=suite?'Душевая':'Ванная',pages=suite?wetSheets.suite:wetSheets.bath;
+    const width=suite?.675:1.005,depth=suite?.515:.51;
+    const p=wetItem(id,'Умывальник и зеркало · '+(suite?'мастер-душевая':'большая ванная'),room,1,x,z,-Math.PI/2,pages,
+      (suite?'Корпус 675 × 800 мм, вытянутое зеркало 600 × 1650 мм.':'Ширина тумбы 1005 мм, круглое зеркало 900 мм. ')+
+      ' Размеры по развёрткам. До заказа согласовать с дизайнером разночтение поз. 16 и 21 на плане и в ведомости.','IfcSanitaryTerminal');
+    const bottom=suite?.095:.21,top=.80;
+    boxAt(p,0,(bottom+top-.10)/2,depth*.5,width,top-bottom-.10,depth,'lacquer',.010);
+    for(const s of [-1,1])boxAt(p,s*(width/2-.010),top-.072,depth/2,.020,.133,depth,'porcelain',.004);
+    boxAt(p,0,top-.071,depth-.008,width,.135,.020,'porcelain',.005);
+    openBowl(p,0,depth/2,top,width,depth,.132,'porcelain');
+    cylinder(p,0,top-.128,depth/2-.08,.018,.018,.007,'chrome');
+    if(suite){
+      boxAt(p,0,.045,depth*.53,width-.060,.09,depth-.045,'shadowGap');
+      boxAt(p,0,.37,depth+.003,.003,.54,.002,'taupe');
+      function roundedBottomMirror(w,h,bottom,offset,m){
+        const shape=new T.Shape(),r=w/2,cy=bottom+r;
+        shape.moveTo(-r,bottom+h);shape.lineTo(-r,cy);shape.absarc(0,cy,r,Math.PI,2*Math.PI,false);
+        shape.lineTo(r,bottom+h);shape.closePath();
+        object(p,new T.ShapeGeometry(shape,26),m,0,0,offset);
+      }
+      roundedBottomMirror(.60,1.65,1.05,.041,'ink');
+      roundedBottomMirror(.574,1.623,1.064,.044,'mirror');
+    }else{
+      boxAt(p,0,.432,depth+.003,width-.013,.003,.003,'taupe');
+      const surface=cylinder(p,0,1.56,.040,.438,.438,.009,'mirror',64);surface.rotation.x=Math.PI/2;
+      object(p,new T.TorusGeometry(.446,.008,8,72),'ink',0,1.56,.042);
+      object(p,new T.TorusGeometry(.456,.005,8,72),'strip',0,1.56,.025);
+    }
+    sanitaryTap(p,0,suite?1.00:.98,.016);
+    wetObstacle(p,0,depth/2,width,depth);
+  }
+  vanity('vanity-upper',false,522.1,446.0);
+  vanity('vanity-suite',true,354.7,613.6);
+  {
+    const p=wetItem('vanity-entry','Угловой напольный умывальник SHATTER A','Санузел',0,467.0,580.7,Math.PI,wetSheets.lower,
+      'Поз. 5, 6. Умывальник стоит на полу в правом нижнем углу плана. В углу сходятся две зеркальные плоскости. Подвод и размер изделия сверить по технической карте.','IfcSanitaryTerminal');
+    // A quadrant-shaped pedestal follows the corner symbol on sheet 14.
+    const r=.39,top=.84,outer=new T.Shape();
+    outer.moveTo(0,0);outer.lineTo(r,0);
+    for(let j=1;j<=24;j++){const a=j*Math.PI/48;outer.lineTo(r*Math.cos(a),-r*Math.sin(a))}
+    outer.closePath();
+    const hole=new T.Path();hole.absellipse(.146,-.147,.111,.103,0,2*Math.PI,false,0);outer.holes.push(hole);
+    const pedestal=new T.ExtrudeGeometry(outer,{depth:top,bevelEnabled:false,curveSegments:26});
+    pedestal.rotateX(-Math.PI/2);object(p,pedestal,'ivory');
+    const cup=vessel(p,.146,top-.117,.147,[[.001,0],[.062,.003],[.094,.045],[.111,.117]],'porcelain');
+    cup.scale.z=.93;cup.material.side=T.DoubleSide;
+    cylinder(p,.146,top-.112,.147,.014,.014,.005,'chrome');
+    const tap=nested(p,.068,top,.061,.55);faucet(tap,0,0,0);
+    boxAt(p,.41,1.325,-.002,.82,2.65,.010,'mirror');
+    boxAt(p,-.002,1.325,.41,.010,2.65,.82,'mirror');
+    wetObstacle(p,.166,.166,.332,.332);
+  }
+  function wc(id,room,f,x,z,angle,ref,whitePlate=false){
+    const p=wetItem(id,'Подвесной унитаз и кнопка смыва',room,f,x,z,angle,ref,
+      'Крепление привязано к стене инсталляции. Чаша показана по типу Ceramica Nova Mia, проектная поз. 2. Монтажные размеры проверить по паспорту.','IfcSanitaryTerminal');
+    boxAt(p,0,.32,.115,.333,.176,.232,'porcelain',.060);
+    ball(p,0,.30,.275,.178,.128,.255,'porcelain');
+    const lid=ball(p,0,.411,.263,.173,.027,.245,'porcelain');lid.rotation.x=-.028;
+    const plate=whitePlate?'porcelain':'ink';
+    boxAt(p,0,.981,.010,.205,.113,.016,plate,.005);
+    for(const xx of [-.041,.046])boxAt(p,xx,.981,.021,.065,.044,.004,whitePlate?'trim':'smoked',.003);
+    shadow(p,.48,.65,0,.247);
+    wetObstacle(p,0,.257,.35,.515);
+  }
+  wc('wc-lower','Санузел',0,396.6,552.8,Math.PI/2,wetSheets.lower);
+  wc('wc-upper','Ванная',1,522.2,495.1,-Math.PI/2,wetSheets.bath,true);
+  wc('wc-suite','Душевая',1,284.5,664.3,Math.PI,wetSheets.suite);
+  for(const [id,room,f,x,z,angle,sheets] of [
+    ['entry','Санузел',0,417.8,580.8,Math.PI,wetSheets.lower],
+    ['bath','Ванная',1,522.2,476.5,-Math.PI/2,wetSheets.bath],
+    ['suite','Душевая',1,265.4,643.6,Math.PI/2,wetSheets.suite]
+  ]){
+    const p=wetItem('bidet-'+id,'Гигиенический душ у унитаза',room,f,x,z,angle,sheets,
+      'Позиция 15, настенный гарнитур рядом с унитазом. Проверить встроенную часть, сторону пользования и высоту держателя.','IfcSanitaryTerminal');
+    mixerAndHose(p,0,.69,0,0,false);
+  }
+  for(const [id,room,f,x,z,angle,pages] of [
+    ['lower','Санузел',0,466.5,508.8,-Math.PI/2,wetSheets.lower],
+    ['upper','Ванная',1,483,423.3,0,wetSheets.bath]
+  ]){
+    const p=wetItem('towel-'+id,'Вертикальный полотенцесушитель',room,f,x,z,angle,pages,
+      'Электрический прибор на стене по развёртке. Место вывода, модель, мощность и способ подключения уточняют до облицовки.');
+    for(let i=0;i<4;i++)boxAt(p,(i-1.5)*.032,1.50,.048,.019,1.20,.026,'ink',.005);
+    for(const y of [1.01,1.88])boxAt(p,0,y,.028,.125,.018,.056,'ink');
+  }
+  for(const [id,room,f,x,z,angle,pages] of [
+    ['lower','Санузел',0,466.4,512.4,-Math.PI/2,wetSheets.lower],
+    ['suite','Душевая',1,355.1,612.8,-Math.PI/2,wetSheets.suite]
+  ]){
+    const p=wetItem('tile-wall-'+id,'Облицовка стены у входа и приборов',room,f,x,z,angle,pages,
+      'Расположение по развёрткам. Мокрую облицовку и расположение закладных уточнить по фактической высоте помещения.','IfcCovering','finishes');
+    wallPanel(p,id==='lower'?1.16:.66,levelHeight[f]-.055,id==='lower'?'washStone':'suiteStone',false);
+  }
+  for(const [id,room,f,centres,pages] of [
+    ['lower','Санузел',0,[[443,501.5],[443,527.5],[443,554]], [35,52,53,54]],
+    ['suite','Душевая',1,[[284,614],[307,614],[331,614],[284,641]], [36,102,104,105]]
+  ]){
+    const p=wetItem('wet-light-'+id,'Потолочные светильники',room,f,centres[0][0],centres[0][1],0,pages,
+      'Центры потолочных приборов перенесены с плана освещения. Корпус по рендерам, исполнение и подключение согласовать с электриком.','IfcLightFixture','finishes');
+    for(const [cx,cz] of centres){
+      const x=(cx-centres[0][0])*stationScale,z=(cz-centres[0][1])*stationScale;
+      cylinder(p,x,levelHeight[f]-.085,z,.038,.038,.105,'ink');
+      cylinder(p,x,levelHeight[f]-.14,z,.031,.031,.007,'lamp');
+    }
+  }
+  {
+    const p=wetItem('sauna-benches','Полки и деревянная обшивка','Парная',1,411,527,0,wetSheets.sauna,
+      'Г-образные полки вдоль верхней и левой стен на плане, нижняя площадка у печи. Высоты полков и конструкцию нужно разработать со специалистом по парным.');
+    const slats=(cx,cz,w,d,h,count,alongX)=>{
+      for(let i=0;i<count;i++){
+        const offset=(i+.5)/count-.5;
+        boxAt(p,cx+(alongX?0:w*offset),h,cz+(alongX?d*offset:0),alongX?w:w/count-.006,.042,alongX?d/count-.006:d,'oak',.006);
+      }
+    };
+    slats(0,-.725,1.57,.394,.852,6,true);
+    slats(-.61,.045,.36,1.14,.852,5,false);
+    slats(.09,-.42,1.39,.212,.48,3,true);
+    slats(-.332,.115,.195,.85,.48,3,false);
+    slats(.38,.763,.76,.32,.365,5,true);
+    wetObstacle(p,0,-.69,1.57,.51);wetObstacle(p,-.58,.04,.48,1.1);wetObstacle(p,.39,.763,.76,.32);
+    for(let i=0;i<23;i++){
+      const y=.078+i*.118;
+      boxAt(p,0,y,-.946,1.57,.113,.021,'darkOak',.006);
+      boxAt(p,-.788,y,-.187,.021,.113,1.54,'darkOak',.006);
+    }
+    boxAt(p,0,1.06,-.929,1.51,.009,.012,'strip');
+    boxAt(p,-.771,1.06,-.183,.010,.009,1.49,'strip');
+    const heater=wetItem('sauna-heater','Место каменки','Парная',1,398.3,562.4,0,wetSheets.sauna,
+      'Положение прямоугольного оборудования по плану мебели. Корпус и камни показаны условно. Модель, отступы, мощность, вентиляцию и допустимость установки подтвердить до заказа.');
+    boxAt(heater,0,.300,0,.362,.52,.496,'ink',.023);
+    for(let i=0;i<6;i++)boxAt(heater,0,.115+i*.075,0,.378,.014,.512,'chrome',.005);
+    for(let i=0;i<3;i++)for(let j=0;j<4;j++)ball(heater,(i-1)*.106,.565+((i+j)%3)*.008,(j-1.5)*.117,.063,.043,.071,'graphite');
+    wetObstacle(heater,0,0,.39,.52);
+    const front=item('sauna-glass','Трёхсекционный стеклянный фасад парной','Парная',1,632,763.5,0,'Страницы PDF 16, 89, 92, 93',
+      'Три секции по развёртке. Створка в туре приоткрыта в сторону ванной. Полное раскрывание приближает кромку к унитазу; фактический зазор, петли и проход проверить на разметке до заказа. Высота по развёртке 2125 мм над порогом 40 мм.');
+    Object.assign(front.userData.record,{ifcClass:'IfcDoor',pages:[16,89,92,93],status:'Геометрия по плану и развёртке'});
+    front.position.y=upper;
+    const halfGap=26*unit,halfSpan=2.045/2,sideWidth=halfSpan-halfGap;
+    for(const sign of [-1,1])framedPane(front,0,sign*(halfGap+sideWidth/2),sideWidth,2.125,Math.PI/2,saunaGlass,'bronze',.04);
+    // Door swing into the bathroom is drawn on the floor plan (hinge at north jamb).
+    const swing=3*Math.PI/8;
+    framedPane(front,halfGap*Math.sin(swing),-halfGap+halfGap*Math.cos(swing),halfGap*2,2.125,swing-Math.PI/2,saunaGlass,'bronze',.04,true);
+  }
+  {
+    const p=at('study','Кабинет в холле · стол и кресло','Холл',1,325.8,365.5,.50,'Стр. PDF 16, 80–87','Стол поставлен по диагонали от лоджии к входу в спальню. Размер и направление длинной стороны считаны с плана, открытые полки сверены с интерьерными видами.');
     boxAt(p,0,.753,0,.72,.054,1.37,'walnut',.024);
     deskFeet(p,.72,1.36,.73);chair(nested(p,.498,0,-.07,Math.PI/2),.45,'ivoryFabric');
     const laptop=nested(p,0,.785,.12,-Math.PI/2);
@@ -760,10 +1050,18 @@
     const display=boxAt(laptop,0,.108,-.120,.308,.205,.010,'ink',.006);display.rotation.x=-.18;
     books(p,-.12,.784,-.41,2,true);cup(p,.131,.32,.783);
     shadow(p,1.13,1.67);
-    const panel=item('upper-art','Панно над лестничным холлом','Холл',1,638,479,Math.PI/2,'Стр. PDF 86–87','Декоративный мотив дымчатого оникса из интерьерного вида. Расположение и подложка иллюстративны.','finishes');
-    // Keep the centre of the stair opening clear. The artwork belongs to a solid wall.
-    panel.position.set((730-450)*unit,upper+.021,(456-550)*unit);panel.rotation.y=-Math.PI/2;
-    boxAt(panel,0,1.53,0,.423,1.17,.027,'onyx',.005);
+    const panel=item('upper-art','Панно из нержавеющей стали Water Ripple','Холл',1,730,486,-Math.PI/2,'Страницы PDF 80, 86, 87','Сталь WATER RIPPLE 003 SILVER MIRROR, 1670 × 2040 мм по развёртке. Текстура отражений взята из вида альбома. Привязка по длинной стене холла.','finishes');
+    const surface=boxAt(panel,0,1.77,.008,1.67,2.04,.018,'ripple');surface.userData.keepUV=true;
+    for(const s of [-1,1])boxAt(panel,s*.837,1.77,.012,.007,2.04,.020,'bronze');
+    const seat=at('hall-chair','Кресло у лестничного холла','Холл',1,440.2,374.7,.43,'Страницы PDF 16, 81, 85, 87','Кресло стоит у длинной стороны лестничного проёма по плану второго этажа.');
+    chair(seat,.391,'ivoryFabric',.661);
+    boxAt(seat,0,.424,.010,.592,.109,.539,'beige',.05);
+    for(const s of [-1,1])boxAt(seat,s*.31,.533,.013,.067,.175,.42,'ivoryFabric',.025);
+    const tables=at('hall-tables','Два приставных столика в холле','Холл',1,441,337.4,0,'Страницы PDF 16, 81, 85, 87','Пара круглых столиков по плану расположена между креслом и верхней площадкой.');
+    for(const [x,z,r,h] of [[0,0,.21,.418],[.329,.087,.113,.335]]){
+      cylinder(tables,x,h,z,r,r,.021,'walnut');cylinder(tables,x,h/2,z,.020,.023,h,'bronze');
+      cylinder(tables,x,.015,z,r*.57,r*.62,.018,'darkOak');
+    }
     const plant=at('terrace-planter','Лоджия · кресло-кокон и растение','Лоджия',1,243,275,0,'Стр. PDF 16, 109–111','Лёгкий подвесной кокон показан для оценки объёма. Подвес и крепление к конструкции требуют расчёта.');
     for(let i=0;i<17;i++){
       const a=-2.7+i*5.4/16;
@@ -862,17 +1160,17 @@
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(ps,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();object(p,g,plafond);
   }
   {
-    const p=item('living-end','Торцевая композиция гостиной','Гостиная',0,519,129,0,'Стр. PDF 67, 69, 72','Непрозрачная торцевая стена с двумя рельефными вставками и настенным панно по виду из гостиной.','finishes');
+    const p=item('living-end','Торцевая композиция гостиной','Гостиная',0,519,129,0,'Стр. PDF 67, 69, 72','Непрозрачная торцевая стена с двумя рельефными вставками и верхней подсветкой.','finishes');
     for(const xx of [-1,1])boxAt(p,xx*1.11,1.307,0,.71,2.61,.039,'cliff');
-    // In the render this abstract quadriptych is mounted on the solid end wall.
-    const tones=[
-      new T.MeshStandardMaterial({color:0x514639,roughness:.35,metalness:.36}),
-      new T.MeshStandardMaterial({color:0xb1a28f,roughness:.43,metalness:.20}),
-      new T.MeshStandardMaterial({color:0xc6bbac,roughness:.65,metalness:.13}),
-      new T.MeshStandardMaterial({color:0x766756,roughness:.50,metalness:.29})
-    ];
-    for(let i=0;i<4;i++)boxAt(p,(i%2-.5)*.575,1.56+(i<2?.262:-.262),.032,.566,.516,.037,tones[i]);
     boxAt(p,0,2.637,.023,2.85,.009,.013,'strip');wash(p,0,2.629,.052,2.85,.52);
+    const panel=item('living-artwork','Рельефное панно на торцевой стене','Гостиная',0,519,129,0,'Стр. PDF 67, 69–70, 72','Чёрный ступенчатый силуэт и рифлёная вставка в открытой гостиной и зоне с гостевым диваном. В детской расстановке на этой оси расположен балдахин.');
+    panel.userData.record.layouts=['open','guest'];
+    const plaster=new T.MeshStandardMaterial({color:0xc7b99f,roughness:.78});
+    boxAt(panel,0,1.56,.030,1.15,1.15,.03,plaster);
+    boxAt(panel,-.474,1.47,.051,.20,.958,.015,'ink');
+    boxAt(panel,-.285,1.408,.051,.18,.834,.015,'ink');
+    boxAt(panel,.385,1.168,.052,.377,.363,.016,'walnut');
+    for(let i=0;i<21;i++)boxAt(panel,.205+i*.017,1.168,.065,.005,.36,.008,'darkOak');
   }
   {
     const p=item('library','Книжный стеллаж холла','Холл',1,481,382,0,'Стр. PDF 16, 81–85','Открытые полки и закрытый нижний ярус по интерьерным видам. Закрывает глухую часть стены рядом с дверью детской.');
@@ -890,24 +1188,24 @@
     }
     const base=nested(p,0,.037,.12,Math.PI);counter(base,W,.53,.245,5,'taupe');
   }
-  function closet(id,room,f,px,pz,rot,W,ref){
-    const p=item(id,'Открытые секции гардеробной',room,f,px,pz,rot,ref,'Секции хранения и мягкая подсветка по визуализации. Вешала и ящики показаны в ориентировочных габаритах.');
-    boxAt(p,0,1.265,-.231,W,2.48,.027,'darkOak');
-    for(const xx of [-W/2,W/2])boxAt(p,xx,1.278,-.003,.025,2.49,.438,'darkOak');
-    for(const yy of [.165,1.915,2.285]){
-      boxAt(p,0,yy,0,W,.029,.455,'walnut');
-      if(yy>1)boxAt(p,0,yy-.017,.163,W-.05,.008,.009,'strip');
-    }
-    bar(p,[-W/2+.03,1.786,.043],[W/2-.03,1.786,.043],.012,'bronze');
-    // Coats are hanging cloth surfaces with flared hems, individual shoulders and pleats.
-    const count=Math.max(5,Math.floor((W-.15)/.119));
+  // Each leg has its own footprint so a walk-in closet retains its central aisle.
+  function storageLeg(parent,px,pz,rotation,w,d){
+    const x=(px-450)*unit-parent.position.x,z=(pz-550)*unit-parent.position.z;
+    const corner=Math.abs(Math.sin(rotation))>.5;
+    wetObstacle(parent,x,z,corner?d:w,corner?w:d);
+    return nested(parent,x,0,z,rotation);
+  }
+  function garments(p,width,depth,rod){
+    bar(p,[-width/2+.028,rod,0],[width/2-.028,rod,0],.012,'bronze');
+    const count=Math.min(8,Math.max(3,Math.floor((width-.16)/.14)));
     for(let i=0;i<count;i++){
-      const x=-W/2+.112+i*(W-.226)/(count-1),o=nested(p,x,0,.032,Math.PI/2+.12*Math.sin(i));
+      const x=-width/2+.13+i*(width-.26)/(count-1);
+      const o=nested(p,x,rod-1.786,0,Math.PI/2+.08*Math.sin(i));
       arc(o,[[0,1.784,-.027],[0,1.81,.002],[0,1.794,.023],[0,1.73,.011]],.0025,'chrome',10);
       bar(o,[0,1.726,0],[-.164,1.642,0],.008,'walnut');bar(o,[0,1.726,0],[.164,1.642,0],.008,'walnut');
       const ps=[],ix=[],uv=[],n=22,lo=.54+random()*.32,fabric=['taupe','charcoal','greige','beige'][i%4];
       for(let j=0;j<=5;j++)for(let a=0;a<=n;a++){
-        const ang=2*Math.PI*a/n,v=j/5,w=.18+.132*(1-v)-.124*Math.pow(v,8),h=lo+(1.67-lo)*v;
+        const ang=2*Math.PI*a/n,v=j/5,w=Math.min(depth*.47,.18+.10*(1-v)-.124*Math.pow(v,8)),h=lo+(1.67-lo)*v;
         const deep=.040+.010*Math.sin(ang*9+i+v*2);
         ps.push(Math.sin(ang)*w,h+.015*Math.cos(ang*4)*(1-v),Math.cos(ang)*deep);
         uv.push(a/n,v);
@@ -916,26 +1214,65 @@
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(ps,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
       const coat=object(o,g,fabric);coat.material.side=T.DoubleSide;
     }
-    for(let i=0;i<4;i++){const xx=-W*.30+i*(W*.19);
-      boxAt(p,xx,2.068,-.021,W*.167,.244,.329,i%2?'beige':'taupe',.022);
-      boxAt(p,xx,2.073,.146,.049,.015,.007,'bronze',.006);
-    }
-    shadow(p,W+.28,.71);
   }
-  closet('wardrobe-entry','Гардеробная у входа',0,714,861,Math.PI,1.19,'Стр. PDF 49–51');
-  closet('wardrobe-suite','Гардеробная спальни',1,254,964,Math.PI,2.08,'Стр. PDF 106–108');
-  {
-    const p=item('store','Стеллаж кладовой','Кладовая',0,708,148,0,'Стр. PDF 75–79','Хранение на открытом стеллаже по развёрткам кладовой.');
-    const W=1.0;
-    for(const xx of [-W/2,W/2])for(const zz of [-.12,.16])bar(p,[xx,.04,zz],[xx,2.23,zz],.013,'ink');
-    for(let j=0;j<5;j++){
-      const y=.13+j*.492;boxAt(p,0,y,.015,W,.026,.356,'oak',.004);
-      for(let i=0;i<3;i++){
-        const x=(i-1)*.289;
-        if(j%2){boxAt(p,x,y+.124,.005,.245,.221,.209,'taupe',.013);boxAt(p,x,y+.144,.114,.062,.017,.005,'brass');}
-        else vessel(p,x,y+.014,.022,[[.001,0],[.061,0],[.065,.016],[.068,.168],[.054,.186],[.051,.205],[.045,.205]],i%2?'greige':'ivory');
+  function wardrobeLeg(parent,px,pz,rotation,w,d,arrangement,wood='darkOak'){
+    const p=storageLeg(parent,px,pz,rotation,w,d);
+    const shelves=arrangement==='shelves'?[.080,.86,1.18,1.47,1.72,1.96,2.21,2.51]:[.080,.345,2.21,2.51];
+    for(const y of shelves)boxAt(p,0,y,0,w,.021,d,wood,.002);
+    for(const y of arrangement==='shelves'?[.86,2.21]:[2.21])
+      boxAt(p,0,y-.014,d*.34,w-.035,.007,.010,'strip');
+    if(arrangement==='shelves'){
+      const drawers=4,height=.135;
+      boxAt(p,0,.532,0,w-.014,.55,d-.025,wood);
+      for(let j=0;j<drawers;j++)for(const side of [-1,1])
+        boxAt(p,side*w*.25,.26+(j+.5)*height,d*.495,w*.5-.006,height-.003,.012,wood,.002);
+    }else{
+      garments(p,w,d,2.13);
+      if(arrangement==='drawers'){
+        for(let j=0;j<2;j++)for(const side of [-1,1])
+          boxAt(p,side*w*.25,.64+j*.143,0,w*.5-.005,.14,d-.008,wood,.002);
       }
     }
+  }
+  {
+    const p=item('wardrobe-entry','Прихожая · угловая гардеробная','Гардеробная у входа',0,709,824,0,'Стр. PDF 14, 17, 20, 43, 49–51','Поз. 36. Вешало на восточной стене 2–3, полки и ящики на южной стене 3–4. На плане показаны стороны 1355 и 1015 мм и глубина 500 мм. Длины секций в модели ограничены внутренними гранями стен.');
+    p.userData.record.pages=[14,17,20,43,49,50,51];
+    wardrobeLeg(p,709.2,865.1,Math.PI,1.28,.50,'shelves');
+    wardrobeLeg(p,739.5,807.7,-Math.PI/2,.960,.50,'hang');
+  }
+  {
+    const p=item('wardrobe-suite','Мастер-спальня · П-образная гардеробная','Гардеробная спальни',1,251,920,0,'Стр. PDF 16, 18, 20, 44, 106–108','Поз. 42. Полки с ящиками на восточной стене 2–3, вешала вдоль южной и западной. План задаёт глубину боковых секций 600 мм и проход 1202 мм. По внутренним граням модели проход около 1,12 м. Перед заказом нужен обмер.');
+    p.userData.record.pages=[16,18,20,44,106,107,108];
+    wardrobeLeg(p,251.25,960.6,Math.PI,1.11,.60,'hang');
+    wardrobeLeg(p,185.3,924.2,Math.PI/2,1.535,.60,'drawers');
+    wardrobeLeg(p,317.2,924.2,-Math.PI/2,1.535,.60,'shelves');
+  }
+  {
+    const p=item('wardrobe-child','Детская · две секции гардеробной','Детская спальня',1,714,205,0,'Стр. PDF 16, 18, 20, 44, 114–115','Поз. 43. Напротив входа оставлен проход. Слева полки и ящики, справа вешало. В альбоме секции по 1200 × 500 мм и проход 1100 мм. В стенах модели помещаются ширина 1115 мм и проход около 0,97 м. Размеры для изготовления требуют обмера.');
+    p.userData.record.pages=[16,18,20,44,114,115];
+    wardrobeLeg(p,713.7,147.45,0,1.115,.50,'shelves','lacquer');
+    wardrobeLeg(p,713.7,259.85,Math.PI,1.115,.50,'drawers','lacquer');
+  }
+  function pantryLeg(parent,x,z,rotation,width,depth,section){
+    const p=storageLeg(parent,x,z,rotation,width,depth);
+    for(const edge of [-1,1])boxAt(p,edge*(width/2-.012),.96,0,.024,1.90,depth,'walnut');
+    boxAt(p,0,.96,0,.024,1.90,depth,'walnut');
+    for(const y of [.04,.49,.95,1.41,1.89])boxAt(p,0,y,0,width,.032,depth,'walnut');
+    boxAt(p,0,2.29,0,width,.80,depth,'lacquer');
+    for(let j=0;j<4;j++)boxAt(p,-width/2+(j+.5)*width/4,2.29,depth/2,width/4-.004,.793,.012,'lacquer',.002);
+    if(section==='drawers'){
+      for(let j=0;j<4;j++){
+        const x=-width/2+(j+.5)*width/4;
+        boxAt(p,x,.866,.008,width/4-.035,.118,depth-.02,'taupe',.007);
+        boxAt(p,x,.876,depth*.495,width*.037,.025,.007,'ink',.002);
+      }
+    }
+  }
+  {
+    const p=item('store','Кладовая · угловая система хранения','Кладовая',0,708,201,0,'Стр. PDF 14, 17, 20, 75–79','Поз. 38. У входа показаны два примыкающих стеллажа и антресоли. По PDF 77 фасады 1355 и 1747 мм, верхний ярус 800 мм. Третий фасад 1502 мм у лестницы требует сверки с фактическим каркасом и габаритом под маршем.');
+    p.userData.record.pages=[14,17,20,75,76,77,78,79];
+    pantryLeg(p,705.8,141.9,0,1.315,.350,'open');
+    pantryLeg(p,739.5,216.9,-Math.PI/2,1.59,.450,'drawers');
   }
   // register-assemblies
   for (const p of assembled) register(p);

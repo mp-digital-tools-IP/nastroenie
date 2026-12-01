@@ -38,6 +38,7 @@ def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--elements", type=Path, default=SCRATCH / "ifc-elements.ndjson")
     parser.add_argument("--info", type=Path, default=SCRATCH / "model-info.json")
+    parser.add_argument("--layout", choices=("open","guest","nursery"), default="open")
     parser.add_argument("--output", type=Path, default=ROOT / "Передача" / "Модель квартиры.ifc")
     parser.add_argument("--ifc-libs", type=Path, default=Path(tempfile.gettempdir()) / "nas-ifc-libs")
     return parser.parse_args()
@@ -55,6 +56,10 @@ def read_inputs(args):
             if not line.strip():
                 continue
             r = json.loads(line)
+            if r["kind"]=="retiredSill":
+                continue
+            if r.get("layouts") and args.layout not in r["layouts"]:
+                continue
             if r["system"] == "stair" and r.get("variant") != "album":
                 continue
             vertices, triangles = r["verts"], r["faces"]
@@ -67,7 +72,7 @@ def read_inputs(args):
             rows.append(r)
     if not rows or len({r["id"] for r in rows}) != len(rows):
         raise ValueError("Missing or duplicate scene IDs")
-    stairs = [r for r in rows if r["system"] == "stair"]
+    stairs = [r for r in rows if r["ifcClass"] == "IfcStair"]
     if len(stairs) != 1 or stairs[0]["stage"] == "existing":
         raise ValueError("Expected the single unbuilt stair from the design album")
     rooms = info["rooms"]
@@ -106,6 +111,12 @@ def element_type(r):
             "терморегулятор": ("IfcUnitaryControlElement", "THERMOSTAT"),
         }[families[0]]
     cls = r["ifcClass"]
+    if key in {"fit-washer","fit-dryer"}:
+        return "IfcElectricAppliance", "WASHINGMACHINE" if key=="fit-washer" else "TUMBLEDRYER"
+    if key=="fit-laundry-basin":
+        return "IfcSanitaryTerminal","SINK"
+    if cls == "IfcRailing":
+        return cls, "HANDRAIL" if kind=="handrail" else "GUARDRAIL"
     if cls == "IfcWall":
         return cls, "PARTITIONING" if system == "partition" and "перегородка" in r["name"].lower() else "NOTDEFINED"
     if cls == "IfcSlab":
@@ -121,6 +132,8 @@ def element_type(r):
     if cls == "IfcStair":
         return cls, "HALF_WINDING_STAIR"
     if cls == "IfcSanitaryTerminal":
+        if key.startswith("fit-shower-"):
+            return cls, "SHOWER"
         if "bathtub" in key:
             return cls, "BATH"
         if "-wc-" in key:
@@ -301,6 +314,7 @@ class Exchange:
             "Этап ремонта": ("IfcLabel", self.info["stages"][r["stage"]]),
             "Статус источника": ("IfcLabel", r["status"]),
             "Вариант": ("IfcLabel", "По альбому; лестница ещё не установлена" if r["variant"]=="album" else "Основной"),
+            "Планировки гостиной": ("IfcLabel", ", ".join({"open":"Открытая","guest":"С гостевой зоной","nursery":"С детской зоной"}[s] for s in r.get("layouts", [])) or "Все планировки"),
             "Источник": ("IfcText", r["source"]),
             "Страницы PDF": ("IfcLabel", ", ".join(str(n) for n in r["pages"])),
             "Помещение по карточке": ("IfcLabel", r["room"] or None),

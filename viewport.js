@@ -4,7 +4,7 @@ const button=(text,action)=>{const b=document.createElement('button');b.type='bu
 const option=(title,value)=>new Option(title,value);
 const engStages=['plumbing','electric','climate','bases'];
 const indexOfPhase=id=>phases.findIndex(p=>p.id===id);
-const state={phase:'interior',view:'walk',tab:'model',floor:0,room:4,stair:'album',systems:new Set(),xray:false,selected:null,photo:0,photoSource:false,measure:false};
+const state={phase:'interior',view:'walk',tab:'model',floor:0,room:4,stair:'album',layout:'open',systems:new Set(),xray:false,selected:null,photo:0,photoSource:false,measure:false};
 const player={x:422,z:719,feet:0,eye:1.58,yaw:0,pitch:0};
 const orbit={theta:-.66,phi:1.02,span:13.2,target:new THREE.Vector3(0,.75,.15)};
 const ortho=new THREE.OrthographicCamera(-7,7,7,-7,.04,85);
@@ -49,6 +49,9 @@ for(const r of BIM.records){
 function engineeringView(){return [...state.systems].some(i=>engineering.has(i))}
 function notify(msg,ms=3300){el('viewnote').textContent=msg;clearTimeout(noteTimer);noteTimer=setTimeout(()=>el('viewnote').textContent='',ms)}
 function phase(){return phases[indexOfPhase(state.phase)]}
+function layoutEntry(){return LivingLayouts.entries.find(item=>item.id===state.layout)}
+function layoutVisible(item){return !item || LivingLayouts.includes(item,state.layout)}
+function phasePages(){return state.phase==='interior'?[...new Set([...layoutEntry().pages,16])]:phase().pages}
 function preset(id){
  const systems=new Set(['structure']),n=indexOfPhase(id);
  if(n>=1)systems.add('stair');if(n>=2)systems.add('partition');
@@ -58,12 +61,13 @@ function preset(id){
  return systems
 }
 function shouldShow(r){
- if(!state.systems.has(r.system))return false;
+ if(!state.systems.has(r.system)||!layoutVisible(r))return false;
+ if(r.kind==='retiredSill'&&state.phase!=='existing'&&state.systems.has('partition'))return false;
  if(r.system==='stair'&&(r.variant!==state.stair||state.phase==='existing'))return false;
  if(state.view!=='walk'){
   if(r.id===state.revealId)return true;
   if(r.kind==='roof')return false;
-  if(r.system!=='stair'&&r.level!==state.floor)return false;
+  if((r.system!=='stair'||r.ifcClass==='IfcRailing')&&r.level!==state.floor)return false;
   if(r.name.startsWith('Участок стены над дверью'))return false;
   if(r.system==='finishes'&&(r.kind==='ceiling'||/потол|потолочн/i.test(r.name)||r.fullBox.min.y>upper*r.level+2.15))return false
  }
@@ -108,12 +112,21 @@ function setStair(id){state.stair=id;window.StairStudy?.select(id);if(player.fee
 function syncUI(){
  const p=phase();el('stageName').textContent=p.short;
  el('stageStatus').textContent=state.custom?'Ручной состав слоёв':p.id==='existing'?'По описанию владельца':'Проектируемое состояние';
- el('contextTitle').textContent=p.lead;el('contextText').textContent=p.text;
+ el('contextTitle').textContent=p.lead;
+ const room=state.view==='walk'?state.room:state.focusRoom;
+ const inLiving=room===5||(room==null&&state.floor===0);
+ const roomInfo={2:'Душ у входа со стеклом и линейным трапом, напольная раковина и подвесной унитаз. Привязки см. на PDF 23 и 52.',
+  7:'На втором этаже запроектированы отдельный открытый душ с трапом, ванна 1800 × 760 мм, тумба с раковиной и вход в парную. См. PDF 24, 88–93.',
+  8:'Открытая стеклянная дверь показывает проход в парную. Сверьте радиус открывания, полки и место каменки по PDF 89 и 94.',
+  10:'В мастер-душевой показаны остекление, линейный трап, умывальник и унитаз. См. PDF 24 и 102–105.'};
+ el('contextText').textContent=p.id==='interior'?(inLiving?layoutEntry().description:roomInfo[room]||'Выберите предмет, чтобы открыть его размеры, примечание и лист альбома.'):
+  p.id==='electric'&&state.layout!=='open'&&inLiving?'Электроточки и свет взяты с плана открытой гостиной. Для зоны за стеклом нужны привязки ТВ, розеток и отдельного управления светом.':p.text;
  el('contextIcon').style.background=systemInfo[p.systems[0]][1];
  document.querySelectorAll('[data-phase]').forEach(b=>{b.classList.toggle('active',b.dataset.phase===p.id);b.setAttribute('aria-pressed',b.dataset.phase===p.id)});
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===state.view));
  document.querySelectorAll('[data-system]').forEach(c=>{c.checked=state.systems.has(c.dataset.system);c.disabled=c.dataset.system!=='structure'&&state.phase==='existing'});
- el('cumulative').checked=!!state.cumulative;el('cumulative').disabled=state.phase==='existing';el('xray').checked=state.xray;el('floorSelect').value=state.floor;el('roomBox').hidden=state.view!=='walk';el('walkpad').hidden=state.view!=='walk';
+ el('cumulative').checked=!!state.cumulative;el('cumulative').disabled=state.phase==='existing';el('xray').checked=state.xray;el('floorSelect').value=state.floor;el('walkpad').hidden=state.view!=='walk';
+ el('roomSelect').value=state.view==='walk'?state.room:(state.focusRoom??'');
  el('zoomTools').hidden=state.view==='walk';el('traceBtn').hidden=state.view!=='plan';el('traceBtn').classList.toggle('on',!!state.trace&&state.view==='plan');el('measureBtn').hidden=state.view!=='plan';el('measureBtn').classList.toggle('on',state.measure);renderer.domElement.classList.toggle('measure',state.measure);
  el('stairsBar').hidden=p.id!=='stairs';el('stairSelect').value=state.stair;
 }
@@ -122,7 +135,22 @@ function clearMeasure(){
  if(measurement){guideObjects.remove(measurement);measurement.traverse(o=>{o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose()}});measurement=null}
  needsFrame=true
 }
-function fitFloor(){orbit.span=13.3;orbit.target.set((460-450)*unit,state.floor*upper+.58,(555-550)*unit)}
+function fitFloor(){state.focusRoom=null;orbit.span=13.3;orbit.target.set((460-450)*unit,state.floor*upper+.58,(555-550)*unit)}
+// View centres and spans frame the usable room, independently of its walking camera.
+const roomFrames=[[706,693,3.8],[709,826,2.7],[575,768,3.15],[700,320,6.8],[328,714,8.0],[525,354,7.8],
+ [545,480,5.4],[698,744,4.7],[560,761,3.2],[327,727,6.8],[416,924,2.95],[245,924,3.7],[272,475,4.2],[565,244,6.1]];
+function goToRoom(i){
+ if(!roomTable[i])return;
+ const wetView=[2,7,8,10].includes(i)?photoCatalog.findIndex(p=>p.room===i):-1;
+ if(state.view==='walk'&&wetView>=0)photoView(wetView);else jumpRoom(i);
+ selectRecord(null);clearMeasure();
+ if(state.view!=='walk'){
+  const [x,z,span]=roomFrames[i];state.focusRoom=i;
+  orbit.target.set((x-450)*unit,state.floor*upper+.46,(z-550)*unit);
+  orbit.span=span;if(state.view==='orbit')orbit.phi=.69;
+ }
+ updateVisibility()
+}
 function setView(view,update=true){
  state.view=view;state.revealId=null;clearMeasure();fitFloor();selectRecord(null);
  if(view==='walk'&&Math.abs(player.feet-state.floor*upper)>.32)jumpRoom(state.floor?6:0);
@@ -141,9 +169,9 @@ function move(nx,nz){
  const tread=stairOn()?StairStudy.treadAt(nx,nz):null;
  const next=current===1&&contains(1)?upper:tread?tread.top:current*upper;
  if(Math.abs(next-player.feet)>.28||(!tread&&!contains(current)))return;
- if(current===1&&stairOn()&&nx>648&&nx<662&&nz>461&&nz<596)return;
+ if(stairOn()&&StairStudy.blocksMove(player.x,player.z,nx,nz,player.feet,next))return;
  const wallLevel=next>upper-.26?1:0;
- const blocked=w=>w.f===wallLevel&&nx>w.a-7&&nx<w.c+7&&nz>w.b-7&&nz<w.d+7;
+ const blocked=w=>w.f===wallLevel&&layoutVisible(w)&&layoutVisible(BIM.byId.get(w.id))&&nx>w.a-7&&nx<w.c+7&&nz>w.b-7&&nz<w.d+7;
  if(bounds.some(w=>(w.g===0||w.g===1&&state.systems.has('partition'))&&blocked(w)))return;
  if(state.systems.has('interior')&&(window.interiorObstacles||[]).some(blocked))return;
  player.x=nx;player.z=nz;player.feet=next;const newFloor=next>upper/2?1:0;

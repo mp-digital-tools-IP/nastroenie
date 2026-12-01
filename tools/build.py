@@ -1,19 +1,32 @@
 """Bundle the apartment viewer as a local file including drawings and textures."""
 from pathlib import Path
-import base64, json, mimetypes
+import base64, hashlib, json
 directory=Path(__file__).resolve().parent.parent
 assets={}
+urls={}
+def versioned(path):
+    fp=directory/path
+    return path+'?v='+hashlib.sha256(fp.read_bytes()).hexdigest()[:12]
 for sub in ['sheets','interior','references','renders','overlays','stairviews']:
     for p in sorted((directory/'assets'/sub).glob('*')):
         if p.suffix.lower() not in ('.jpg','.png','.webp'): continue
-        assets[p.relative_to(directory).as_posix()]='data:'+{'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[p.suffix.lower()]+';base64,'+base64.b64encode(p.read_bytes()).decode()
-album=next(directory.parent.glob('*.pdf')).name
+        key=p.relative_to(directory).as_posix()
+        assets[key]='data:'+{'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[p.suffix.lower()]+';base64,'+base64.b64encode(p.read_bytes()).decode()
+        urls[key]=versioned(key)
+album=next((p.name for p in directory.parent.glob('РД*.pdf')), 'РД_ЖК Настроние_30.07.24.pdf')
 manifest='window.ALBUM_FILE='+json.dumps(album,ensure_ascii=False)+';window.ASSETS='+json.dumps(assets)+';'
-scripts=['assets/core/three.min.js','phases.js','architecture.js','stairs.js','services.js','interior.js','viewport.js','overlays.js','app.js']
+scripts=['assets/core/three.min.js','phases.js','architecture.js','stairs.js','services.js','guest-layout.js','interior.js','viewport.js','overlays.js','app.js']
 chunks=[manifest]+[(directory/f).read_text('utf-8-sig') for f in scripts]
 shell=(directory/'app.tpl').read_text('utf-8-sig').replace('/*STYLE*/',(directory/'interface.css').read_text('utf-8-sig'))
 shell=shell.replace('<!--SCRIPTS-->',''.join('<script>'+x.replace('</script','<\\/script')+'</script>\n' for x in chunks))
 out=directory/'Модель ремонта.html'
 out.write_text(shell,'utf8')
 print(out.name,round(out.stat().st_size/1024**2,1),'MB')
+# The online edition loads panoramas and PDF previews only when requested.
+web=(directory/'app.tpl').read_text('utf-8-sig')
+web=web.replace('<style>/*STYLE*/</style>','<link rel="stylesheet" href="'+versioned('interface.css')+'">')
+web_manifest='window.ASSETS='+json.dumps(urls,separators=(',',':'))+';'
+web=web.replace('<!--SCRIPTS-->','<script>'+web_manifest+'</script>\n'+
+                '\n'.join('<script src="'+versioned(f)+'"></script>' for f in scripts))
+(directory/'index.html').write_text(web,'utf8')
 

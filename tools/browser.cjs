@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pat
 const dir=path.resolve(__dirname,'..'),scratch=path.join(os.tmpdir(),'nastr-bim-review');
 fs.mkdirSync(scratch,{recursive:true});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function start(){
+async function start({url=pathToFileURL(path.join(dir,'Модель ремонта.html')).href,ready="!!document.getElementById('bootmsg')?.hidden"}={}){
  const launcher=process.env.BIM_CHROME||path.join(process.env.LOCALAPPDATA,'ms-playwright','chromium_headless_shell-1223','chrome-headless-shell-win64','chrome-headless-shell.exe');
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'nastr-chrome-'));
  const proc=spawn(launcher,['--headless','--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'--window-size=1380,850','about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
@@ -17,9 +17,9 @@ async function start(){
  const ev=async exp=>{const res=await send('Runtime.evaluate',{expression:exp,awaitPromise:true,returnByValue:true,userGesture:true});if(res.exceptionDetails)throw Error(res.exceptionDetails.exception?.description||res.exceptionDetails.text);return res.result.value};
  await send('Runtime.enable');await send('Page.enable');
  await send('Emulation.setDeviceMetricsOverride',{width:1380,height:850,deviceScaleFactor:1,mobile:false});
- await send('Page.navigate',{url:pathToFileURL(path.join(dir,'Модель ремонта.html')).href});
- for(let i=0;i<150;i++){await wait(250);if(errors.length)throw Error(errors.join('\n'));if(await ev("!!document.getElementById('bootmsg')?.hidden"))break}
- if(!await ev("document.getElementById('bootmsg')?.hidden"))throw Error('App did not initialize');
+ await send('Page.navigate',{url});
+ for(let i=0;i<150;i++){await wait(250);if(errors.length){ws.close();proc.kill();throw Error(errors.join('\n'))}if(await ev(ready))break}
+ if(!await ev(ready)){ws.close();proc.kill();throw Error('Page did not initialize: '+url)}
  const shot=async name=>{await wait(350);const b=await send('Page.captureScreenshot',{format:'jpeg',quality:85});fs.writeFileSync(path.join(scratch,name+'.jpg'),Buffer.from(b.data,'base64'))};
  return {ev,send,shot,errors,close(){ws.close();proc.kill();},proc}
 }

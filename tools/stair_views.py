@@ -32,6 +32,9 @@ for rootob in allowed:
  for o in rootob.children_recursive:
   if o.type=='MESH':originals[o]=[m for m in o.data.materials]
 for variant,collname in variants.items():
+ target_layer=s.view_layers['Квартира сейчас' if variant=='none' else 'Проектный интерьер']
+ for layer in s.view_layers:layer.use=layer==target_layer
+ bpy.context.window.view_layer=target_layer
  for coll in bpy.data.collections:
   if coll.name.startswith('Лестница ·'):coll.hide_render=(coll.name!=collname)
   if 'этаж · ' in coll.name and not coll.name.endswith('Существующее состояние'):
@@ -41,6 +44,6 @@ for variant,collname in variants.items():
   for i,mat in enumerate(original):o.data.materials[i]=concrete if variant=='none' else mat
  for label,at,target in [('approach',(485,613,1.47),(717,515,1.39)),('landing',(583,420,4.40),(706,466,2.23))]:
   file=out/f'{variant}-{label}.jpg'
-  if file.exists() and file.stat().st_size>10000:continue
+  if '--skip-existing' in args and file.exists() and file.stat().st_size>10000:continue
   aim(cam,at,target);s.render.filepath=str(file);print('Stair view',variant,label,s.cycles.device,flush=True)
   bpy.ops.render.render(write_still=True)

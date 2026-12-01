@@ -8,18 +8,58 @@ function changeTab(tab){
  if(tab==='photos')drawPhotos()
 }
 const allPages={4:'Обмеры первого этажа',5:'Обмеры второго этажа',8:'Монтажный план и лестница',9:'Монтажный план второго этажа',11:'Дверные проёмы',13:'Металлоконструкции',14:'Мебель — первый этаж, вариант 1',15:'Мебель — первый этаж, вариант 2',16:'Мебель — второй этаж',21:'Отопление первого этажа',22:'Отопление второго этажа',23:'Сантехника первого этажа',24:'Сантехника второго этажа',25:'Спецификация сантехники',26:'Спецификация сантехники',27:'Покрытия первого этажа',28:'Покрытия второго этажа',29:'Составы полов',30:'Тёплый пол первого этажа',31:'Тёплый пол второго этажа',32:'Потолки первого этажа',33:'Потолки второго этажа',35:'Свет первого этажа',36:'Свет второго этажа',37:'Спецификация освещения',38:'Выключатели первого этажа',39:'Выключатели второго этажа',40:'Электроточки первого этажа',41:'Электроточки второго этажа',42:'Спецификация электрофурнитуры'};
+Object.assign(allPages,{10:'Предложенные разрезы стен',12:'Дверные проёмы второго уровня',17:'Маркировка мебели первого этажа',19:'Спецификация мебели',20:'Спецификация мебели',34:'Предложенные разрезы потолков',43:'Навигация по развёрткам первого этажа',44:'Навигация по развёрткам второго этажа',52:'Санузел первого этажа · развёртки',53:'Санузел первого этажа · виды',54:'Санузел первого этажа · виды',55:'Кухня · развёртка с постирочной',58:'Кухня · заказная мебель',64:'Гостиная · развёртки',65:'Гостиная · стена ТВ',66:'Гостиная · заказная мебель',67:'Открытая гостиная',68:'Открытая гостиная',69:'Гостевая зона · вид через стекло',70:'Гостевая зона · диван',71:'Гостевая зона · у лестницы',72:'Гостиная с детской зоной',73:'Детская зона за стеклом',74:'Гостиная с детской зоной',80:'Холл · экран и пристенный поручень',81:'Холл · развёртка',86:'Холл · ограждение',87:'Холл · пристенный поручень',88:'Ванная · умывальник и ванна',89:'Ванная · душ и вход в парную',90:'Ванная · заказная тумба',91:'Ванная · общий вид',92:'Ванная · вид от входа',93:'Ванная · остекление парной',94:'Парная · развёртка',102:'Мастер-душевая · развёртка',103:'Мастер-душевая · заказные изделия',104:'Мастер-душевая · виды',105:'Мастер-душевая · виды'});
+for(const [start,end,title] of [
+ [1,1,'Титульный лист'],[2,3,'Ведомость чертежей'],[6,6,'Демонтаж первого этажа'],[7,7,'Демонтаж второго этажа'],
+ [18,18,'Маркировка мебели второго этажа'],[45,45,'Прихожая и коридор · развёртки'],[46,46,'Прихожая · заказные изделия'],
+ [47,48,'Прихожая и холл · виды'],[49,49,'Гардеробная у входа · развёртки'],[50,50,'Гардеробная у входа · заказные изделия'],
+ [51,51,'Гардеробная у входа · виды'],[56,57,'Кухня · развёртки'],[59,59,'Кухня · заказная мебель'],
+ [60,60,'Кухонный остров и камин · заказной чертёж'],[61,63,'Кухня · виды'],[75,76,'Кладовая · развёртки'],
+ [77,77,'Кладовая · заказные изделия'],[78,79,'Кладовая · виды'],[82,82,'Холл второго этажа · заказные изделия'],
+ [83,85,'Холл второго этажа · виды'],[95,96,'Мастер-спальня · развёртки'],[97,97,'Мастер-спальня · заказная ТВ-тумба'],
+ [98,101,'Мастер-спальня · виды'],[106,106,'Мастер-гардеробная · развёртки'],[107,107,'Мастер-гардеробная · заказные изделия'],
+ [108,108,'Мастер-гардеробная · виды'],[109,110,'Лоджия второго этажа · развёртки'],[111,111,'Лоджия второго этажа · вид'],
+ [112,113,'Детская спальня · развёртки'],[114,114,'Гардеробная при детской · развёртки'],[115,115,'Детская спальня · заказные изделия'],
+ [116,118,'Детская спальня · виды']
+])for(let n=start;n<=end;n++)allPages[n]=title;
+const hosted=location.protocol==='http:'||location.protocol==='https:';
+if(hosted)el('ownerGuide').href='guide/';
 function setDoc(n){
  const key='assets/sheets/'+String(n).padStart(2,'0')+'.webp',img=el('sheetImage');
  const url=window.ASSETS[key];img.hidden=!url;el('sheetHint').hidden=!!url;
  if(url){img.src=url;img.alt='Страница '+n+' проекта · '+(allPages[n]||'Лист проекта')}
- el('fullPdf').href='https://github.com/mp-digital-tools-IP/nastroenie/releases/download/drawings-2024/nastroenie-album-2024.pdf'+'#page='+n;
+ el('fullPdf').href=(hosted?'https://github.com/mp-digital-tools-IP/nastroenie/releases/download/drawings-2024/nastroenie-album-2024.pdf':'../'+encodeURIComponent(window.ALBUM_FILE))+'#page='+n;
 }
 function showSheets(pages){
  const list=el('docSelect');list.replaceChildren();const ordered=[...new Set([...pages,...Object.keys(allPages).map(Number)])];
  ordered.forEach(n=>list.add(option('PDF '+n+' · '+(allPages[n]||'Лист проекта'),n)));
  setDoc(ordered[0]);el('docs').showModal()
 }
-el('docSelect').onchange=e=>setDoc(+e.target.value);el('sourcesBtn').onclick=()=>showSheets(phase().pages);
+el('docSelect').onchange=e=>setDoc(+e.target.value);el('sourcesBtn').onclick=()=>showSheets(phasePages());
+for(const item of LivingLayouts.entries)el('layoutSelect').add(option(item.name,item.id));
+el('layoutSheets').onclick=()=>showSheets(layoutEntry().pages);
+function layoutPhotoIndex(){return photoCatalog.findIndex(p=>p.id===(state.layout==='open'?'living':state.layout))}
+function setLayout(id,focusLiving=true){
+ if(!LivingLayouts.entries.some(item=>item.id===id))return;
+ state.layout=id;el('layoutSelect').value=id;
+ const link=document.querySelector('.fileActions a');
+ const file={open:'Модель квартиры.ifc',guest:'Квартира с гостевой зоной.ifc',nursery:'Квартира с детской зоной.ifc'}[id];
+ link.href='Передача/'+file;link.textContent='IFC этой планировки';
+ state.revealId=null;selectRecord(null);clearMeasure();
+ if(state.tab==='photos'){state.photo=layoutPhotoIndex();drawPhotos()}
+ if(state.tab==='schedule')drawTable();
+ if(focusLiving&&state.tab==='model'){
+  if(state.phase==='existing')applyPhase('interior',false);
+  if(state.view==='walk'){jumpRoom(5);photoView(layoutPhotoIndex())}
+  else{goToRoom(5)}
+ }
+ updateVisibility();
+}
+el('layoutSelect').onchange=e=>{
+ setLayout(e.target.value);
+ try{const u=new URL(location.href);u.searchParams.set('layout',state.layout);u.searchParams.delete('room');u.searchParams.delete('phase');history.replaceState(null,'',u)}catch{}
+ e.target.blur()
+};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 el('helpBtn').onclick=()=>el('guide').showModal();
 phases.forEach((p,i)=>{
@@ -28,12 +68,17 @@ phases.forEach((p,i)=>{
  const label=document.createElement('span');label.textContent=p.name;b.append(idx,label);el('phaseList').append(b);
  el('taskStage').add(option(p.name,p.id))
 });
+const byRoom=option('Выбрать помещение','');byRoom.disabled=true;el('roomSelect').add(byRoom);
 roomTable.forEach((r,i)=>el('roomSelect').add(option(r[0]+' · '+(r[1]+1)+' эт.',i)));
-el('roomSelect').onchange=e=>{jumpRoom(+e.target.value);selectRecord(null);updateVisibility();e.target.blur()};
+el('roomSelect').onchange=e=>{goToRoom(+e.target.value);e.target.blur()};
 el('floorSelect').onchange=e=>{setFloor(+e.target.value);e.target.blur()};
 el('sideToggle').onclick=()=>el('sidebar').classList.toggle('open');
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>changeTab(b.dataset.tab));
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+ const room=state.focusRoom,previous=state.view;
+ setView(b.dataset.view);
+ if(room!=null&&previous!==b.dataset.view)goToRoom(room)
+});
 el('layersBtn').onclick=()=>{const m=el('layerMenu');m.hidden=!m.hidden;el('layersBtn').setAttribute('aria-expanded',!m.hidden)};
 el('resetLayers').onclick=()=>{applyPhase(state.phase,false);el('layerMenu').hidden=true};
 Object.entries(systemInfo).forEach(([sys,[name,color]])=>{
@@ -80,17 +125,17 @@ el('compareStairs').onclick=()=>{
  const file=document.createElement('a');file.href='Передача/Проём лестницы — лист обмера.pdf';file.target='_blank';file.rel='noopener';file.textContent='Открыть лист обмера для печати ↗';container.append(file);
 };
 function stairView(index){
- const v=StairStudy.views[index];state.floor=v.level;setView('walk',false);player.x=v.x;player.z=v.z;player.feet=v.level*upper;player.eye=1.59;player.yaw=v.yaw;player.pitch=v.pitch;el('roomSelect').value=v.level?6:5;updateVisibility()
+ const v=StairStudy.views[index];state.floor=v.level;state.room=v.level?6:5;setView('walk',false);player.x=v.x;player.z=v.z;player.feet=v.level*upper;player.eye=1.59;player.yaw=v.yaw;player.pitch=v.pitch;updateVisibility()
 }
 el('belowStair').onclick=()=>stairView(0);el('aboveStair').onclick=()=>stairView(1);
 el('zoomIn').onclick=()=>{orbit.span=Math.max(2,orbit.span/1.35);needsFrame=true};
 el('zoomOut').onclick=()=>{orbit.span=Math.min(28,orbit.span*1.35);needsFrame=true};
-el('zoomFit').onclick=()=>{fitFloor();needsFrame=true};
+el('zoomFit').onclick=()=>{fitFloor();syncUI();needsFrame=true};
 el('traceBtn').onclick=()=>{state.trace=!state.trace;syncUI();needsFrame=true};
 
 function filtered(){
  const query=el('search').value.trim().toLocaleLowerCase('ru');
- return BIM.records.filter(r=>(!el('filterSystem').value||r.system===el('filterSystem').value)&&(!el('filterFloor').value||r.level===+el('filterFloor').value)&&(!query||[r.id,r.name,r.room,r.source,r.note].join(' ').toLocaleLowerCase('ru').includes(query)))
+ return BIM.records.filter(r=>layoutVisible(r)&&(!el('filterSystem').value||r.system===el('filterSystem').value)&&(!el('filterFloor').value||r.level===+el('filterFloor').value)&&(!query||[r.id,r.name,r.room,r.source,r.note].join(' ').toLocaleLowerCase('ru').includes(query)))
 }
 function locate(r){
  changeTab('model');state.floor=r.level;
@@ -110,13 +155,13 @@ function drawTable(){
   [r.room||'Общая геометрия',r.level+1,systemInfo[r.system]?.[0]||r.system,r.status].forEach(t=>{const a=document.createElement('td');a.textContent=t;row.append(a)});
   frag.append(row)
  }
- body.replaceChildren(frag);el('counts').textContent='Показано '+data.length+' из '+BIM.records.length
+ body.replaceChildren(frag);el('counts').textContent='Показано '+data.length+' из '+BIM.records.filter(layoutVisible).length
 }
 el('search').oninput=drawTable;el('filterFloor').onchange=el('filterSystem').onchange=drawTable;
 function exportFile(name,type,data){const blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function csvText(data){
  const quote=x=>'"'+String(x??'').replaceAll('"','""')+'"';
- const rows=[['Код','Элемент','Этаж','Помещение','Система','Этап','Статус','Вариант','Источник','Тип объекта','Количество модулей или точек в группе','Отметка центра от чистого пола, м','Площадь на листе, м²','Примечание'],...data.map(r=>[r.id,r.name,r.level+1,r.room,systemInfo[r.system][0],phases.find(p=>p.id===r.stage)?.name,r.status,r.variant||'',r.source,r.kind||'',r.count??'',r.mountHeight??'',r.areaM2??'',r.note])];
+ const rows=[['Код','Элемент','Этаж','Помещение','Система','Этап','Статус','Вариант лестницы','Планировки гостиной','Источник','Тип объекта','Количество модулей или точек в группе','Отметка центра от чистого пола, м','Площадь на листе, м²','Примечание'],...data.map(r=>[r.id,r.name,r.level+1,r.room,systemInfo[r.system][0],phases.find(p=>p.id===r.stage)?.name,r.status,r.variant||'',r.layouts?.map(id=>LivingLayouts.entries.find(item=>item.id===id)?.name).join(' / ')||'Все',r.source,r.kind||'',r.count??'',r.mountHeight??'',r.areaM2??'',r.note])];
  return '\ufeff'+rows.map(row=>row.map(quote).join(';')).join('\r\n')
 }
 el('csvBtn').onclick=()=>exportFile('Настроение — выборка элементов.csv','text/csv;charset=utf-8',csvText(filtered()));
@@ -152,15 +197,20 @@ el('noteFile').onchange=async e=>{try{
  const loaded=readBook(JSON.parse(await file.text()));commitMemo();Object.assign(book.checks,loaded.checks);Object.assign(book.notes,loaded.notes);saveBook();loadTask(el('taskStage').value,memoKey?.startsWith('item:')?memoKey.slice(5):null);
  el('noteStatus').textContent='Импортированные записи объединены с журналом.'
  }catch{el('noteStatus').textContent='Не удалось прочитать этот журнал.'}finally{e.target.value=''}};
-function photoPath(p,src){return src?'assets/references/'+p.page+'.jpg':'assets/renders/'+p.id+'.jpg'}
+function photoPath(p,src){return src?(p.refIsSheet?'assets/sheets/'+p.page+'.webp':'assets/references/'+p.page+'.jpg'):'assets/renders/'+p.id+'.jpg'}
+function photoForLayout(p){return p.room!==5||p.layout===state.layout}
 function drawPhotos(){
+ if(!photoForLayout(photoCatalog[state.photo]))state.photo=layoutPhotoIndex();
  const p=photoCatalog[state.photo];el('photoName').textContent=p.name;
+ const hasPano=!!window.ASSETS['assets/renders/'+p.id+'-360.jpg'];
+ el('panoRender').disabled=!hasPano;if(!hasPano)state.pano=false;
  const key=photoPath(p,state.photoSource);el('photoMain').src=window.ASSETS[key]||key;
- el('photoMain').alt=(state.photoSource?'Визуализация из альбома: ':'Рендер нашей модели: ')+p.name;
+ el('photoMain').alt=(state.photoSource?(p.refIsSheet?'Развёртка из альбома · ':'Визуализация из альбома · '):'Рендер нашей модели · ')+p.name;
  el('photoType').textContent=state.photoSource?'Альбом · PDF '+p.page:'Рендер модели · Cycles';
  el('photoMain').hidden=!!state.pano;el('panoCanvas').hidden=!state.pano;el('panoRender').classList.toggle('on',!!state.pano);if(state.pano){el('photoType').textContent='360° · потяните для поворота';window.showPanorama(p)}
  el('ownRender').classList.toggle('on',!state.photoSource&&!state.pano);el('refRender').classList.toggle('on',state.photoSource);
  el('photoList').replaceChildren();photoCatalog.forEach((p,i)=>{
+  if(!photoForLayout(p))return;
   const b=button('',()=>{state.photo=i;drawPhotos()});b.className='photoCard'+(i===state.photo?' on':'');
   const img=document.createElement('img'),k=photoPath(p,false);img.src=window.ASSETS[k]||k;img.alt='';
   b.append(img,document.createTextNode(p.name));el('photoList').append(b)
@@ -175,7 +225,19 @@ function photoView(i){
  needsFrame=true
 }
 el('walkPhoto').onclick=()=>{changeTab('model');state.cumulative=false;setStair('album');applyPhase('interior',false);setView('walk',false);photoView(state.photo);if(!state.photoSource&&state.pano&&window.lastPanoLook){player.yaw+=window.lastPanoLook.yaw;player.pitch=window.lastPanoLook.pitch}updateVisibility()};
-function stationStart(){StairStudy.select('album');jumpRoom(4);applyPhase('interior',false);photoView(0);resize();updateVisibility();requestAnimationFrame(tick);el('bootmsg').hidden=true}
+function stationStart(){
+ const params=new URLSearchParams(location.search);
+ StairStudy.select('album');jumpRoom(4);applyPhase('interior',false);photoView(0);
+ setLayout(params.get('layout')||'open',params.has('layout'));
+ const requested=params.get('phase');if(phases.some(p=>p.id===requested))applyPhase(requested);
+ if(['walk','plan','orbit'].includes(params.get('view')))setView(params.get('view'));
+ if(params.has('room')&&/^\d+$/.test(params.get('room'))&&roomTable[Number(params.get('room'))])goToRoom(Number(params.get('room')));
+ if(params.get('tab')==='photos'){
+  const i=photoCatalog.findIndex(p=>p.id===params.get('photo')&&photoForLayout(p));
+  state.photo=i<0?layoutPhotoIndex():i;changeTab('photos')
+ }
+ resize();updateVisibility();requestAnimationFrame(tick);el('bootmsg').hidden=true
+}
 stationStart();
 // Produce an annotated snapshot of the selected stage, using the model and plan
 // canvases in the same render call. Browser controls are intentionally excluded.
@@ -194,9 +256,9 @@ el('snapshotBtn').onclick=()=>{
  c.fillStyle='#2b4333';c.font='600 15px "Segoe UI"';
  const r=state.selected?BIM.byId.get(state.selected):null;
  c.fillText(r?r.id+' · '+r.name:(state.phase==='existing'?'Состояние по описанию владельца':'Проектный вариант')+' · '+[...state.systems].map(s=>systemInfo[s][0]).join(', '),24,head+picture+26,w-48);
- c.fillStyle='#506052';c.font='13px "Segoe UI"';const src=r?r.source:'PDF · страницы '+phase().pages.join(', ');
+ c.fillStyle='#506052';c.font='13px "Segoe UI"';const src=r?r.source:'PDF · страницы '+phasePages().join(', ');
  c.fillText('Источник — '+src,24,head+picture+48,w-48);
  const stair=stairOn()?StairStudy.options.find(o=>o.id===state.stair).name:'без лестницы';
- c.fillText('Лестница — '+stair+'. Размеры и положение конструкций требуют обмера.',24,head+picture+70,w-48);
+ c.fillText('Лестница — '+stair+' · Гостиная — '+(state.phase==='existing'?'существующее состояние':layoutEntry().name)+'. Размеры требуют обмера.',24,head+picture+70,w-48);
  shot.toBlob(b=>{if(!b){notify('Снимок не сохранён');return}const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='Настроение — '+phase().short+' — этаж '+(state.floor+1)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1800);notify('Снимок этапа сохранён')},'image/png')
 };

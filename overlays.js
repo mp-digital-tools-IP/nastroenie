@@ -10,6 +10,8 @@
  const abbreviations={'Гардеробная у входа':'Гардеробная','Гардеробная спальни':'Гардеробная','Мастер-спальня':'Спальня','Детская спальня':'Детская'};
  function legendEntries(){
   const rows=[];
+  if(state.trace&&state.floor===0&&state.layout==='guest'&&['interior','partitions'].includes(phase().id))
+   rows.push(['#625546','PDF 15 · положение стекла. На чертеже показана детская мебель.']);
   if(state.systems.has('water'))rows.push(['#317eeb','ХВС'],['#ed6c64','ГВС']);
   if(state.systems.has('drain'))rows.push(['#23967b','Слив']);
   if(state.systems.has('electrical'))rows.push(['#bc873f','Электроточки и свет']);
@@ -29,17 +31,20 @@
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const px=(x,z)=>{const v=new THREE.Vector3((x-450)*unit,state.floor*upper,(z-550)*unit).project(ortho);return[(v.x+1)*w/2,(1-v.y)*h/2]};
   for(const wall of bounds){
-   if(wall.f!==state.floor||wall.g>1||!state.systems.has(wall.g?'partition':'structure'))continue;
+   if(wall.f!==state.floor||wall.g>1||!layoutVisible(wall)||!layoutVisible(BIM.byId.get(wall.id))||!state.systems.has(wall.g?'partition':'structure'))continue;
    const [a,b]=px(wall.a,wall.b),[c,d]=px(wall.c,wall.d);
    ctx.fillStyle=wall.g?'#69736a9c':'#4b584cb9';ctx.fillRect(a,b,Math.max(c-a,1),Math.max(d-b,1))
   }
   if(state.trace){
    const stage=phase().id;const page=(stage==='plumbing'?23:stage==='electric'?40:stage==='climate'?30:8)+state.floor;
-   const engineeringSheet=page>9,key='assets/overlays/'+String(page).padStart(2,'0')+'.webp';
+   const furniture=stage==='interior'||(stage==='partitions'&&state.floor===0&&state.layout!=='open');
+   const furniturePage=state.floor===1?16:state.layout==='open'?14:15;
+   const engineeringSheet=page>9,key='assets/overlays/'+(furniture?'furniture'+furniturePage:String(page).padStart(2,'0'))+'.webp';
    if(!traceImages.has(key)){const im=new Image();traceImages.set(key,im);im.onload=()=>{needsFrame=true};im.src=window.ASSETS[key]}
    const im=traceImages.get(key);
    if(im.complete&&im.naturalWidth){
     let a=115,b=100,c=800,d=1020;
+    if(furniture){const k=334/227;a=156+(95-132)*k;c=156+(578-132)*k;b=990+(62-681)*k;d=990+(704-681)*k}
     if(engineeringSheet){const k=334/380;a=156+(177-218)*k;c=156+(947-218)*k;b=990+(116-1137)*k;d=990+(1169-1137)*k}
     const [tx,tz]=px(a,b),[ex,ez]=px(c,d);
     ctx.globalAlpha=.70;ctx.drawImage(im,tx,tz,ex-tx,ez-tz);ctx.globalAlpha=1
@@ -48,7 +53,9 @@
   const showMinor=orbit.span<9.5;
   if(!state.trace&&orbit.span>3.0)for(const [id,x,z] of centres[state.floor]){
    const r=roomTable[id];if(!showMinor&&r[2]<5.4)continue;
-   const [a,b]=px(x,z);label(a,b,abbreviations[r[0]]||r[0],showMinor?11:10)
+   const divided=id===5&&state.layout!=='open'&&state.systems.has('partition');
+   const [a,b]=px(x,divided?410:z);label(a,b,abbreviations[r[0]]||r[0],showMinor?11:10);
+   if(divided){const [gx,gz]=px(x,210);label(gx,gz,state.layout==='guest'?'Место для гостей':'Детская зона',showMinor?11:10)}
   }
   const metre=w/(ortho.right-ortho.left),length=metre<24?2:1,scale=length*metre;
   ctx.strokeStyle='#384c3e';ctx.lineWidth=1.5;const tx=w-56-scale,ty=h-22;
@@ -82,12 +89,19 @@
  }
  window.showPanorama=p=>{
   if(!r)init();
-  if(key===p.id){paint();return}
+  if(key===p.id){if(texture){paint()}else{el('photoType').textContent='Загружается панорама…'}return}
   key=p.id;az=0;tilt=p.pitch??-.042;fov=68;window.lastPanoLook={yaw:0,pitch:tilt};
   const relative='assets/renders/'+p.id+'-360.jpg',generation=++ticket;
+  texture?.dispose();texture=null;mesh.material.map=null;mesh.visible=false;
+  r.setClearColor(0xecebe4);paint();el('photoType').textContent='Загружается панорама…';
   new THREE.TextureLoader().load(window.ASSETS[relative]||relative,t=>{
    if(generation!==ticket){t.dispose();return}
-   texture?.dispose();texture=t;t.colorSpace=THREE.SRGBColorSpace;mesh.material.map=t;mesh.material.needsUpdate=true;paint()
+   texture=t;t.colorSpace=THREE.SRGBColorSpace;mesh.material.map=t;mesh.material.needsUpdate=true;mesh.visible=true;paint();
+   if(state.pano&&photoCatalog[state.photo].id===p.id)el('photoType').textContent='360° · потяните для поворота'
+  },undefined,()=>{
+   if(generation!==ticket)return;
+   key=null;
+   if(state.pano&&photoCatalog[state.photo].id===p.id){state.pano=false;drawPhotos();el('photoType').textContent='Не удалось загрузить панораму. Можно повторить.'}
   })
  }
 })();
