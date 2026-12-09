@@ -18,7 +18,7 @@ for sub in ['sheets','interior','references','renders','overlays','stairviews','
         assets[key]='data:'+{'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[p.suffix.lower()]+';base64,'+base64.b64encode(p.read_bytes()).decode()
 album=next((p.name for p in directory.parent.glob('РД*.pdf')), 'РД_ЖК Настроние_30.07.24.pdf')
 manifest='window.ALBUM_FILE='+json.dumps(album,ensure_ascii=False)+';window.ASSETS='+json.dumps(assets)+';'
-scripts=['assets/core/three.min.js','phases.js','architecture.js','stairs.js','services.js','guest-layout.js','interior.js','upper-doors.js','viewport.js','interactions.js','overlays.js','app.js']
+scripts=['assets/core/three.min.js','phases.js','architecture.js','stairs.js','services.js','guest-layout.js','interior.js','upper-doors.js','viewport.js','interactions.js','room-scenes.js','overlays.js','app.js']
 chunks=[manifest]+[(directory/f).read_text('utf-8-sig') for f in scripts]
 shell=(directory/'app.tpl').read_text('utf-8-sig').replace('/*STYLE*/',(directory/'interface.css').read_text('utf-8-sig'))
 shell=shell.replace('<!--SCRIPTS-->',''.join('<script>'+x.replace('</script','<\\/script')+'</script>\n' for x in chunks))
