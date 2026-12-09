@@ -92,6 +92,7 @@ function updateVisibility(){
  }
  if(state.selected&&!BIM.byId.get(state.selected)?.object.visible)selectRecord(null);
  else if(state.selected)selectedBox.box.setFromObject(BIM.byId.get(state.selected).object);
+ if(state.view==='walk'&&!window.RoomActions?.seated)updateWalkLocation(false);
  window.RoomActions?.sync();needsFrame=true;syncUI()
 }
 function applyPhase(id,chooseView=true){
@@ -116,7 +117,8 @@ function syncUI(){
  el('stageStatus').textContent=state.custom?'Ручной состав слоёв':p.id==='existing'?'По описанию владельца':'Проектируемое состояние';
  el('contextTitle').textContent=p.lead;
  const room=state.view==='walk'?state.room:state.focusRoom;
- const inLiving=room===5||(room==null&&state.floor===0);
+ const onStairs=state.view==='walk'&&room===-1;
+ const inLiving=room===5||(room==null&&state.view!=='walk'&&state.floor===0);
  const roomInfo={2:'Душ у входа со стеклом и линейным трапом, напольная раковина и подвесной унитаз. Привязки см. на PDF 23 и 52.',
   7:'На втором этаже запроектированы отдельный открытый душ с трапом, ванна 1800 × 760 мм, тумба с раковиной и вход в парную. См. PDF 24, 88–93.',
   8:'Открытая стеклянная дверь показывает проход в парную. Сверьте радиус открывания, полки и место каменки по PDF 89 и 94.',
@@ -128,7 +130,9 @@ function syncUI(){
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===state.view));
  document.querySelectorAll('[data-system]').forEach(c=>{c.checked=state.systems.has(c.dataset.system);c.disabled=c.dataset.system!=='structure'&&state.phase==='existing'});
  el('cumulative').checked=!!state.cumulative;el('cumulative').disabled=state.phase==='existing';el('xray').checked=state.xray;el('floorSelect').value=state.floor;el('walkpad').hidden=state.view!=='walk'||!!window.RoomActions?.seated;
- el('roomSelect').value=state.view==='walk'?state.room:(state.focusRoom??'');
+ const roomSelect=el('roomSelect');
+ if(roomSelect.options.length)roomSelect.options[0].textContent=onStairs?'Лестница · между этажами':'Выбрать помещение';
+ roomSelect.value=onStairs?'':(room??'');
  el('zoomTools').hidden=state.view==='walk';el('traceBtn').hidden=state.view!=='plan';el('traceBtn').classList.toggle('on',!!state.trace&&state.view==='plan');el('measureBtn').hidden=state.view!=='plan';el('measureBtn').classList.toggle('on',state.measure);renderer.domElement.classList.toggle('measure',state.measure);
  el('stairsBar').hidden=p.id!=='stairs';el('stairSelect').value=state.stair;
 }
@@ -144,7 +148,11 @@ const roomFrames=[[706,693,3.8],[709,826,2.7],[575,768,3.15],[700,320,6.8],[328,
 function goToRoom(i){
  if(!roomTable[i])return;
  const wetView=[2,7,8,10].includes(i)?photoCatalog.findIndex(p=>p.room===i):-1;
- if(state.view==='walk'&&wetView>=0)photoView(wetView);else jumpRoom(i);
+ if(state.view==='walk'&&wetView>=0){
+  photoView(wetView);
+  // The gallery can look through a doorway. The room menu starts inside it.
+  if(walkRoomAt(state.floor,player.x,player.z)!==i)jumpRoom(i)
+ }else jumpRoom(i);
  selectRecord(null);clearMeasure();
  if(state.view!=='walk'){
   const [x,z,span]=roomFrames[i];state.focusRoom=i;
@@ -156,7 +164,7 @@ function goToRoom(i){
 function setView(view,update=true){
  window.RoomActions?.leave();
  state.view=view;state.revealId=null;clearMeasure();fitFloor();selectRecord(null);
- if(view==='walk'&&Math.abs(player.feet-state.floor*upper)>.32)jumpRoom(state.floor?6:0);
+ if(view==='walk'&&state.floor!==Number(player.feet>upper/2))jumpRoom(state.floor?6:0);
  if(update)updateVisibility()
 }
 function jumpRoom(i){
@@ -168,8 +176,42 @@ function jumpRoom(i){
 function setFloor(v){window.RoomActions?.leave();state.floor=v;if(state.view==='walk')jumpRoom(v?6:0);else fitFloor();clearMeasure();selectRecord(null);updateVisibility()}
 function stairOn(){return state.phase!=='existing'&&state.systems.has('stair')&&state.stair!=='none'}
 function onSlab(f,x,z){return floors[f].some(([a,b,c,d])=>x>=a&&x<=c&&z>=b&&z<=d)}
+// The closed rooms follow their partition axes and doorway thresholds on sheets
+// 08–09 and the finish plans 43–44. In the continuous living/kitchen/entry
+// space, the ends of the facade pier and the PR-3 jamb mark navigation zones.
+function walkRoomAt(f,x,z){
+ if(f===0){
+  if(x>=655&&z>=766)return 1; // Entrance wardrobe, PR-2
+  if(x>=490&&x<655&&z>=686&&z<849)return 2; // Entrance shower room, PR-3
+  if(x>650&&z<532)return 3; // Pantry behind the stair wall, PR-4
+  if(x>=392&&z<596)return 5; // Living room, including the divided layouts
+  if(x>=586&&z>=596)return 0; // Approach from the entrance to PR-3
+  return 4;
+ }
+ if(x<392&&z<577)return 12; // Loggia, accessible through PR-7 from the bedroom
+ if(z<371)return 13; // Children's bedroom and its internal closet, PR-6
+ if(x<495&&z>=(x<392?577:591)){
+  if(z<860)return 9; // Master bedroom, PR-8
+  return x<345?11:10; // Dressing and shower rooms, PR-10 and PR-11
+ }
+ if(x>=632&&z>=599)return 7; // Upper bathroom, PR-9
+ if(x>=495&&z>=680&&z<849)return 8; // Sauna behind the glazed PR-12
+ return 6;
+}
+function updateWalkLocation(announce=true){
+ const floor=Number(player.feet>upper/2);
+ const onStairs=player.feet>.001&&(player.feet<upper-.001||!onSlab(1,player.x,player.z));
+ const room=onStairs?-1:walkRoomAt(floor,player.x,player.z);
+ if(room===state.room&&floor===state.floor)return;
+ const changedRoom=room!==state.room;
+ state.floor=floor;state.room=room;
+ if(announce){
+  syncUI();
+  if(changedRoom)notify(onStairs?'Лестница · между этажами':roomTable[room][0]+' · '+(floor+1)+' этаж',1900)
+ }
+}
 function positionBlocked(f,x,z,padding=7,ignore=null){
- const blocked=w=>w.f===f&&(!ignore||w.id!==ignore)&&layoutVisible(w)&&layoutVisible(BIM.byId.get(w.id))&&x>w.a-padding&&x<w.c+padding&&z>w.b-padding&&z<w.d+padding;
+ const blocked=w=>w.f===f&&(!ignore||w.id!==ignore)&&layoutVisible(w)&&layoutVisible(BIM.byId.get(w.id))&&x>w.a-padding&&x<w.c+padding&&z>w.b-padding&&z<w.d+padding&&(!w.containsPoint||w.containsPoint(x,z,padding));
  return bounds.some(w=>(w.g===0||w.g===1&&state.systems.has('partition'))&&BIM.byId.get(w.id)?.object.visible!==false&&blocked(w))||
    state.systems.has('interior')&&(window.interiorObstacles||[]).some(blocked)
 }
@@ -183,9 +225,7 @@ function move(nx,nz){
  if(stairOn()&&StairStudy.blocksMove(player.x,player.z,nx,nz,player.feet,next))return;
  const wallLevel=next>upper-.26?1:0;
  if(positionBlocked(wallLevel,nx,nz))return;
- player.x=nx;player.z=nz;player.feet=next;const newFloor=next>upper/2?1:0;
- if(newFloor!==state.floor){state.floor=newFloor;el('floorSelect').value=newFloor}
- needsFrame=true
+ player.x=nx;player.z=nz;player.feet=next;updateWalkLocation();needsFrame=true
 }
 const viewport=el('viewport');
 function updateCamera(){

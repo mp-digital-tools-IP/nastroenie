@@ -15,7 +15,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from urllib.parse import quote
+from urllib.parse import quote, urljoin
 
 from PIL import Image
 import pypdfium2 as pdfium
@@ -23,7 +23,7 @@ import pypdfium2 as pdfium
 
 HERE = Path(__file__).resolve().parent
 ALBUM = "https://github.com/mp-digital-tools-IP/nastroenie/releases/download/drawings-2024/nastroenie-album-2024.pdf"
-SITE = "https://mp-digital-tools-ip.github.io/nastroenie/"
+SITE = "../../"
 PDF_NAME = "Расчёт проёма.pdf"
 GUIDE = "Порядок ремонта.html"
 FIELD = "Проём лестницы — лист обмера.pdf"
@@ -232,12 +232,13 @@ def main():
  let dest=a.dataset.offline;
  if(decodeURIComponent(location.pathname).split('/').includes('opening')){
   if(a.href.includes('/releases/download/'))return;
-  if(a.href.endsWith('/guide/'))dest='../index.html';
+  if(a.getAttribute('href')==='../../guide/')dest='../index.html';
+  if(a.getAttribute('href').startsWith('../../Передача/'))dest=a.getAttribute('href');
  }
  e.preventDefault();location.href=dest;
 })"""
     out = args.out / "index.html"
-    out.write_text('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Расчёт проёма · ЖК «Настроение»</title><style>'+CSS+'</style></head><body><nav class="tools">'+nav+'</nav><main>'+''.join(pages)+'</main><script>'+js+'</script></body></html>',encoding="utf-8")
+    out.write_text('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>Расчёт проёма · ЖК «Настроение»</title><style>'+CSS+'</style></head><body><nav class="tools">'+nav+'</nav><main>'+''.join(pages)+'</main><script>'+js+'</script></body></html>',encoding="utf-8")
     if args.html_only:
         print(out)
         return
@@ -246,9 +247,14 @@ def main():
         raise SystemExit("HTML ready. Specify a Chromium/Edge executable using --browser for PDF export.")
     target = (args.out/PDF_NAME).resolve()
     with tempfile.TemporaryDirectory(prefix="opening-note-") as tmp:
+        print_page = out
+        if site := os.environ.get("NASTROENIE_SITE_URL"):
+            base = escape(urljoin(site, "guide/opening/"), quote=True)
+            print_page = Path(tmp) / "print.html"
+            print_page.write_text(out.read_text("utf-8").replace("<head>", f'<head><base href="{base}">', 1), encoding="utf-8")
         subprocess.run([browser,"--headless","--disable-gpu","--no-sandbox","--no-pdf-header-footer",
                         "--disable-extensions","--disable-background-networking","--user-data-dir="+str(Path(tmp)/"profile"),
-                        "--print-to-pdf="+str(target),out.resolve().as_uri()],cwd=tmp,check=True,timeout=90)
+                        "--print-to-pdf="+str(target),print_page.resolve().as_uri()],cwd=tmp,check=True,timeout=90)
     print(target)
 
 

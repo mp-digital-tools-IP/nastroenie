@@ -7,15 +7,18 @@ urls={}
 def versioned(path):
     fp=directory/path
     return path+'?v='+hashlib.sha256(fp.read_bytes()).hexdigest()[:12]
-for sub in ['sheets','interior','references','renders','overlays','stairviews']:
+for sub in ['sheets','interior','references','renders','overlays','stairviews','overview']:
     for p in sorted((directory/'assets'/sub).glob('*')):
         if p.suffix.lower() not in ('.jpg','.png','.webp'): continue
         key=p.relative_to(directory).as_posix()
-        assets[key]='data:'+{'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[p.suffix.lower()]+';base64,'+base64.b64encode(p.read_bytes()).decode()
         urls[key]=versioned(key)
+        # The self-contained edition carries the JPEG drawing. The web edition
+        # also offers the full-resolution PNG as a separate download.
+        if key=='assets/overview/levels.png': continue
+        assets[key]='data:'+{'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[p.suffix.lower()]+';base64,'+base64.b64encode(p.read_bytes()).decode()
 album=next((p.name for p in directory.parent.glob('РД*.pdf')), 'РД_ЖК Настроние_30.07.24.pdf')
 manifest='window.ALBUM_FILE='+json.dumps(album,ensure_ascii=False)+';window.ASSETS='+json.dumps(assets)+';'
-scripts=['assets/core/three.min.js','phases.js','architecture.js','stairs.js','services.js','guest-layout.js','interior.js','viewport.js','interactions.js','overlays.js','app.js']
+scripts=['assets/core/three.min.js','phases.js','architecture.js','stairs.js','services.js','guest-layout.js','interior.js','upper-doors.js','viewport.js','interactions.js','overlays.js','app.js']
 chunks=[manifest]+[(directory/f).read_text('utf-8-sig') for f in scripts]
 shell=(directory/'app.tpl').read_text('utf-8-sig').replace('/*STYLE*/',(directory/'interface.css').read_text('utf-8-sig'))
 shell=shell.replace('<!--SCRIPTS-->',''.join('<script>'+x.replace('</script','<\\/script')+'</script>\n' for x in chunks))

@@ -26,3 +26,8 @@ dialog{border:1px solid #cdd5c7;background:#fafaf5;color:var(--ink);border-radiu
 #viewport #inspector{bottom:max(50px,calc(22px + var(--walk-controls-height,34px)))}
 #viewport #viewnote{bottom:calc(20px + var(--walk-controls-height,34px))}
 #openingNote{display:inline-block;font-size:12px;margin-top:3px;color:#294c37;text-underline-offset:.16em}
+.galleryActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#overview{width:min(1120px,95vw);max-width:95vw}
+#overviewImage{display:block;width:100%;height:auto}
+#overview .docbar{justify-content:flex-end}
+@media(max-width:600px){#photosTab .pageTitle{flex-wrap:wrap}.galleryActions{justify-content:flex-start}}

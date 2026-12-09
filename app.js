@@ -44,30 +44,51 @@ el('docSelect').onchange=e=>setDoc(+e.target.value);el('sourcesBtn').onclick=()=
 for(const item of LivingLayouts.entries)el('layoutSelect').add(option(item.name,item.id));
 el('layoutSheets').onclick=()=>showSheets(layoutEntry().pages);
 function layoutPhotoIndex(){return photoCatalog.findIndex(p=>p.id===(state.layout==='open'?'living':state.layout))}
-function setLayout(id,focusLiving=true){
+function setLayout(id,focusLiving=false){
  if(!LivingLayouts.entries.some(item=>item.id===id))return;
- if(id!==state.layout)window.RoomActions?.leave();
+ const seat=window.RoomActions?.seated;
+ if(focusLiving||(seat&&!LivingLayouts.includes(BIM.byId.get(seat),id)))window.RoomActions?.leave();
+ const checkPosition=id!==state.layout&&state.tab==='model'&&state.view==='walk'&&state.floor===0&&
+  player.feet<.01&&!window.RoomActions?.seated&&!positionBlocked(0,player.x,player.z);
  state.layout=id;el('layoutSelect').value=id;
  const link=document.querySelector('.fileActions a');
  const file={open:'Модель квартиры.ifc',guest:'Квартира с гостевой зоной.ifc',nursery:'Квартира с детской зоной.ifc'}[id];
  link.href='Передача/'+file;link.textContent='IFC этой планировки';
- state.revealId=null;selectRecord(null);clearMeasure();
- if(state.tab==='photos'){state.photo=layoutPhotoIndex();drawPhotos()}
+ if(state.revealId&&!layoutVisible(BIM.byId.get(state.revealId)))state.revealId=null;
+ if(state.tab==='photos')drawPhotos();
  if(state.tab==='schedule')drawTable();
  if(focusLiving&&state.tab==='model'){
-  if(state.phase==='existing')applyPhase('interior',false);
-  if(state.view==='walk'){jumpRoom(5);photoView(layoutPhotoIndex())}
+  if(state.view==='walk')photoView(layoutPhotoIndex());
   else{goToRoom(5)}
  }
  updateVisibility();
+ if(checkPosition&&positionBlocked(0,player.x,player.z)){
+  photoView(layoutPhotoIndex());updateVisibility();
+  notify('В новой планировке здесь перегородка или мебель. Вы у входа в гостиную.')
+ }
 }
 el('layoutSelect').onchange=e=>{
  setLayout(e.target.value);
- try{const u=new URL(location.href);u.searchParams.set('layout',state.layout);u.searchParams.delete('room');u.searchParams.delete('phase');history.replaceState(null,'',u)}catch{}
+ try{
+  const u=new URL(location.href);u.searchParams.set('layout',state.layout);u.searchParams.set('phase',state.phase);
+  u.searchParams.delete('place');
+  if(state.room>=0)u.searchParams.set('room',state.room);else u.searchParams.delete('room');
+  u.searchParams.set('view',state.view);
+  if(state.tab==='photos'){u.searchParams.set('tab','photos');u.searchParams.set('photo',photoCatalog[state.photo].id)}
+  else{u.searchParams.delete('tab');u.searchParams.delete('photo')}
+  history.replaceState(null,'',u)
+ }catch{}
  e.target.blur()
 };
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 el('helpBtn').onclick=()=>el('guide').showModal();
+el('openOverview').onclick=()=>{
+ const src=window.ASSETS['assets/overview/levels.jpg'],full=window.ASSETS['assets/overview/levels.png'];
+ const link=el('downloadOverview');link.href=full||src;
+ link.download='Настроение — схема двух этажей.'+(full?'png':'jpg');
+ link.textContent=full?'Скачать рисунок в PNG':'Скачать рисунок в JPEG';
+ el('overviewImage').src=src;el('overview').showModal()
+};
 phases.forEach((p,i)=>{
  const b=button('',()=>applyPhase(p.id));b.className='phase';b.dataset.phase=p.id;
  const idx=document.createElement('span');idx.className='index';idx.textContent=String(i+1).padStart(2,'0');
@@ -138,7 +159,10 @@ el('belowStair').onclick=()=>stairView(0);el('aboveStair').onclick=()=>stairView
 el('zoomIn').onclick=()=>{orbit.span=Math.max(2,orbit.span/1.35);needsFrame=true};
 el('zoomOut').onclick=()=>{orbit.span=Math.min(28,orbit.span*1.35);needsFrame=true};
 el('zoomFit').onclick=()=>{fitFloor();syncUI();needsFrame=true};
-el('traceBtn').onclick=()=>{state.trace=!state.trace;syncUI();needsFrame=true};
+el('traceBtn').onclick=()=>{
+ if(state.phase==='existing'){showSheets([4+state.floor,6+state.floor,13]);return}
+ state.trace=!state.trace;syncUI();needsFrame=true
+};
 
 function filtered(){
  const query=el('search').value.trim().toLocaleLowerCase('ru');
@@ -219,7 +243,8 @@ function drawPhotos(){
  el('photoList').replaceChildren();photoCatalog.forEach((p,i)=>{
   if(!photoForLayout(p))return;
   const b=button('',()=>{state.photo=i;drawPhotos()});b.className='photoCard'+(i===state.photo?' on':'');
-  const img=document.createElement('img'),k=photoPath(p,false);img.src=window.ASSETS[k]||k;img.alt='';
+  const img=document.createElement('img'),k=photoPath(p,false);
+  img.loading='lazy';img.decoding='async';img.alt='';img.src=window.ASSETS[k]||k;
   b.append(img,document.createTextNode(p.name));el('photoList').append(b)
  })
 }
@@ -235,7 +260,9 @@ el('walkPhoto').onclick=()=>{changeTab('model');state.cumulative=false;setStair(
 function stationStart(){
  const params=new URLSearchParams(location.search);
  StairStudy.select('album');jumpRoom(4);applyPhase('interior',false);photoView(0);
- setLayout(params.get('layout')||'open',params.has('layout'));
+ const requestedLayout=params.get('layout'),validLayout=LivingLayouts.entries.some(item=>item.id===requestedLayout);
+ const linkedPhoto=params.get('tab')==='photos'?photoCatalog.find(p=>p.id===params.get('photo')):null;
+ setLayout(validLayout?requestedLayout:(linkedPhoto?.layout||'open'),validLayout);
  const requested=params.get('phase');if(phases.some(p=>p.id===requested))applyPhase(requested);
  if(['walk','plan','orbit'].includes(params.get('view')))setView(params.get('view'));
  if(params.has('room')&&/^\d+$/.test(params.get('room'))&&roomTable[Number(params.get('room'))])goToRoom(Number(params.get('room')));

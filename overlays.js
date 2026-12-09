@@ -26,16 +26,20 @@
  window.drawPlanInk=()=>{
   const on=state.view==='plan';ink.hidden=!on;legend.hidden=!on;
   if(!on)return;
+  const measured=state.phase==='existing',trace=state.trace&&!measured;
+  el('traceBtn').textContent=measured?'Обмерный лист ↗':'Лист поверх';
+  el('traceBtn').classList.toggle('on',trace);
   const w=viewport.clientWidth,h=viewport.clientHeight,dpr=Math.min(2,devicePixelRatio);
   if(ink.width!==Math.round(w*dpr)||ink.height!==Math.round(h*dpr)){ink.width=Math.round(w*dpr);ink.height=Math.round(h*dpr)}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const px=(x,z)=>{const v=new THREE.Vector3((x-450)*unit,state.floor*upper,(z-550)*unit).project(ortho);return[(v.x+1)*w/2,(1-v.y)*h/2]};
   for(const wall of bounds){
-   if(wall.f!==state.floor||wall.g>1||!layoutVisible(wall)||!layoutVisible(BIM.byId.get(wall.id))||!state.systems.has(wall.g?'partition':'structure'))continue;
+   const record=BIM.byId.get(wall.id);
+   if(wall.f!==state.floor||wall.g>1||!layoutVisible(wall)||record?.object.visible===false||!state.systems.has(wall.g?'partition':'structure'))continue;
    const [a,b]=px(wall.a,wall.b),[c,d]=px(wall.c,wall.d);
    ctx.fillStyle=wall.g?'#69736a9c':'#4b584cb9';ctx.fillRect(a,b,Math.max(c-a,1),Math.max(d-b,1))
   }
-  if(state.trace){
+  if(trace){
    const stage=phase().id;const page=(stage==='plumbing'?23:stage==='electric'?40:stage==='climate'?30:8)+state.floor;
    const furniture=stage==='interior'||(stage==='partitions'&&state.floor===0&&state.layout!=='open');
    const furniturePage=state.floor===1?16:state.layout==='open'?14:15;
@@ -51,7 +55,7 @@
    }
   }
   const showMinor=orbit.span<9.5;
-  if(!state.trace&&orbit.span>3.0)for(const [id,x,z] of centres[state.floor]){
+  if(!trace&&orbit.span>3.0)for(const [id,x,z] of centres[state.floor]){
    const r=roomTable[id];if(!showMinor&&r[2]<5.4)continue;
    const divided=id===5&&state.layout!=='open'&&state.systems.has('partition');
    const [a,b]=px(x,divided?410:z);label(a,b,abbreviations[r[0]]||r[0],showMinor?11:10);

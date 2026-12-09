@@ -166,10 +166,47 @@ const partitions=[
  [[650,122,650,151],[650,203,650,532],[490,686,586,686],[640,686,655,686],[490,686,490,891],[655,686,655,891],[490,848,655,848],[655,766,680,766],[737,766,765,766]],
  [[392,371,578,371],[638,371,738,371],[666,122,666,180],[666,235,666,284],[666,284,763,284],[392,591,500,591],[495,591,495,608],[495,665,495,891],[495,680,632,680],[632,599,738,599],[632,599,632,611],[632,666,632,685],[632,842,632,849],[495,849,632,849],[156,860,207,860],[267,860,375,860],[425,860,490,860],[345,860,345,990],[175,577,181,577],[250,577,349,577]]
 ];
+// Sheet 08 shows a rail across the whole entrance wardrobe frontage. Its
+// fixed panel sits at the east end; there are no masonry piers beside PR-2.
+const entryScreen={left:655+4.5,right:765-6,z:766,opening:.750,leaf:.850};
+entryScreen.split=entryScreen.left+entryScreen.opening/unit;
+const screenFrame=0x32312f;
+const screenGlass=new THREE.MeshPhysicalMaterial({color:0xb4ada4,roughness:.10,metalness:.04,transparent:true,opacity:.23,depthWrite:false});
+const screenMiddle=new THREE.MeshPhysicalMaterial({color:0x938a7d,roughness:.24,metalness:.04,transparent:true,opacity:.33,depthWrite:false});
+function wardrobePanel(left,right,z){
+ const parts=[],rail=.019/unit,depth=.014/unit,base=.022,top=base+2.680;
+ function cross(x,X,y,h){parts.push(box(x,z-depth,X,z+depth,y,h,screenFrame,1))}
+ for(const [low,high,material] of [[base+.019,.97,screenGlass],[.989,1.91,screenMiddle],[1.929,top-.019,screenGlass]]){
+  const glass=box(left+rail,z-.004/unit,right-rail,z+.004/unit,low,high-low,screenFrame,1);
+  glass.material=material;parts.push(glass);
+ }
+ for(const x of [left+rail/2,(left+right)/2,right-rail/2])cross(x-rail/2,x+rail/2,base,top-base);
+ for(const y of [base,.97,1.91,top-.019])cross(left+rail,right-rail,y,.019);
+ return parts;
+}
+const screenSpec={room:'Гардеробная у входа',system:'partition',stage:'partitions',level:0,
+ source:'Монтажный план 08, ведомость 11, развёртка 45 и визуализация 48',pages:[8,11,45,48],status:'Геометрия по плану и виду'};
 // The measured concrete pier (sheet 04, 205 × 945 mm) is present before the
 // proposed 275 mm enclosure (sheet 08). Keep it out of the new-work volume.
 const stairPier={a:650-.205/(2*unit),b:376,c:650+.205/(2*unit),d:376+.945/unit};
 partitions.forEach((lines,f)=>lines.forEach(p=>{
+ if(!f&&p[1]===entryScreen.z&&p[3]===entryScreen.z){
+  const {left,right,split,z}=entryScreen;
+  if(p[0]===655){
+   // Keep the original coordination IDs for the two pieces of frontage.
+   const jamb=.021/unit,depth=.031/unit;
+   const r=archRecord([box(left,z-depth,left+jamb,z+depth,.02,2.685,screenFrame,1),
+    box(left,z-depth,right,z+depth,2.705,.10,screenFrame,1)],{...screenSpec,
+    name:'Боковой профиль и верхняя направляющая ПР-2',ifcClass:'IfcBuildingElementProxy',
+    note:'Направляющая раздвижной двери высотой 100 мм по ведомости. Расположение закладной и монтажную высоту подтвердить у поставщика.'});
+   bounds.push({a:left,b:z-depth,c:left+jamb,d:z+depth,f:0,g:1,id:r.id});
+  }else{
+   const r=archRecord(wardrobePanel(split,right,z),{...screenSpec,name:'Неподвижная стеклянная секция у ПР-2',ifcClass:'IfcWindow',
+    note:'Справа от прохода на плане 08 показана неподвижная секция. Чёрные переплёты и более тёмная средняя полоса восстановлены по виду 48.'});
+   bounds.push({a:split,b:z-.014/unit,c:right,d:z+.014/unit,f:0,g:1,id:r.id});
+  }
+  return;
+ }
  if(f&&p[0]===250&&p[1]===577)p=[181+1.807/unit,577,349,577];
  const stairWall=f===0&&p[0]===650&&p[2]===650;
  const containsPier=stairWall&&p[1]===203;
@@ -184,11 +221,12 @@ partitions.forEach((lines,f)=>lines.forEach(p=>{
  ];
  openings.forEach((items,f)=>items.forEach(([x,z,X,Z,num,specified])=>{
   const top=f?height:upper,clear=top-f*upper,clipped=specified>=clear;
+  if(num===2){x=entryScreen.left;X=entryScreen.right}
   // Where the nominal opening exceeds the provisional storey height, draw the
   // outline at the ceiling without inventing a 720 mm downstand over this door.
-  const modelHead=Math.min(specified,clear-.003),y=f*upper+modelHead;
+  const modelHead=num===2?2.805:Math.min(specified,clear-.003),y=f*upper+modelHead;
   const header=box(x-(x===X?4.5:0),z-(z===Z?4.5:0),X+(x===X?4.5:0),Z+(z===Z?4.5:0),y,Math.max(.003,top-y),0xdcd8d0,1);
-  const note=num===12?'Стеклянный фронт на всю ширину парной. Проём по спецификации 2045 × 2125 мм. На развёртке низ на +40 мм и высота 2125 мм, верхняя кромка в модели на +2165 мм. Сверить порог и узел с изготовителем.':
+  const note=num===2?'Заполнение над верхней направляющей по всей ширине перегородки. В ведомости проём 750 × 2690 мм, направляющая высотой 100 мм. Узел верхнего крепления уточнить при заказе.':num===12?'Стеклянный фронт на всю ширину парной. Проём по спецификации 2045 × 2125 мм. На развёртке низ на +40 мм и высота 2125 мм, верхняя кромка в модели на +2165 мм. Сверить порог и узел с изготовителем.':
    clipped?'Высота проёма по ведомости 2900 мм. В условном сечении модели имеется 2820 мм. Верх обозначен на потолке. Монтажную отметку необходимо получить по факту полов и перекрытий.':
    'Высота проёма по спецификации '+Math.round(specified*1000)+' мм. Чистовую отметку и установочный зазор сверить с изготовителем.';
   archRecord([header],{name:'Участок стены над дверью ПР-'+num,system:'partition',stage:'partitions',level:f,ifcClass:'IfcWall',
@@ -284,3 +322,52 @@ BIM.add({id:'AR-STAIR-PIER',name:'Железобетонный простено�
  source:'Штриховка железобетона и размеры на листе 04, положение в перегородке на листе 08',
  note:'В плане 205 × 945 мм. Высота условно до межэтажного перекрытия. Связь с плитой, фактическое состояние и возможность опирания лестницы устанавливает конструктор.'});
 bounds.push({...stairPier,f:0,g:0,id:'AR-STAIR-PIER'});
+
+// Door leaves go in after the rough openings. Their own visibility controls
+// collisions when a user changes layers independently of the phase preset.
+function fittedDoor(id,name,room,parts,footprint,pages,note){
+ const object=new THREE.Group();object.add(...parts);
+ const r=BIM.add({id,name,room,object,level:0,system:'finishes',stage:'finishes',ifcClass:'IfcDoor',
+  source:'План 08, ведомость 11 и интерьерные листы '+pages.slice(2).join(', '),pages,
+  status:'Размер полотна и открывание по альбому',note});
+ bounds.push({...footprint,f:0,g:0,id:r.id});
+}
+{
+ const {left,right,leaf}=entryScreen,x=right-leaf/unit,z=entryScreen.z+.046/unit;
+ const parts=wardrobePanel(x,right,z);
+ for(const side of [-1,1]){
+  const face=z+side*.019/unit;
+  parts.push(box(x+.007/unit,face-.004/unit,x+.027/unit,face+.004/unit,.99,.15,screenFrame,1));
+ }
+ const clearance=Math.round(((x-left)*unit-.021)*1000);
+ fittedDoor('AR-DOOR-PR2','ПР-2 · раздвижная дверь гардеробной','Гардеробная у входа',parts,
+  {a:x,b:z-.014/unit,c:right,d:z+.014/unit},[8,11,45,48],
+  'Полотно 850 × 2680 мм, проём по ведомости 750 × 2690 мм. В туре створка сдвинута вдоль неподвижного стекла к стене с входной дверью. При таком ходе в модели остаётся около '+clearance+' мм. Для заказа нужно проверить ширину фронта, место для отвода полотна и проход в свету.');
+}
+const flushDoorPaint=new THREE.MeshStandardMaterial({color:0xe1dbce,roughness:.67});
+const doorHandleMetal=new THREE.MeshStandardMaterial({color:0x363531,roughness:.34,metalness:.65});
+for(const door of [
+ {number:3,room:'Санузел',x:640-.030/unit,z:686-4.5-.022/unit,angle:Math.PI/2,pages:[8,11,14,52,53],
+  swing:'Из санузла открывается наружу. При открывании полотно встаёт вдоль восточного края проёма.'},
+ {number:4,room:'Кладовая',x:650+.275/(2*unit)+.022/unit,z:203-.030/unit,angle:0,pages:[8,11,14,75,78],
+  swing:'Открывается внутрь кладовой со стороны гостиной. Петли находятся у южного откоса. При раскрытии на 90° между торцом двери и восточным стеллажом в модели остаётся около 145 мм. Чтобы пройти в дальнюю часть, нужно прикрыть дверь. Перед изготовлением стеллажей проверьте проход на месте.'}
+]){
+ const w=.640,h=2.650,depth=.040,bottom=.031;
+ const leaf=new THREE.Group();leaf.rotation.y=door.angle;
+ leaf.position.set((door.x-450)*unit,0,(door.z-550)*unit);
+ function part(x,y,z,width,height,thickness,material){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(width,height,thickness),material);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;leaf.add(m);
+ }
+ part(w/2,bottom+h/2,0,w,h,depth,flushDoorPaint);
+ for(const side of [-1,1]){
+  part(w-.056,1.035,side*.022,.041,.045,.006,doorHandleMetal);
+  part(w-.056,1.035,side*.043,.014,.017,.041,doorHandleMetal);
+  part(w-.100,1.035,side*.067,.103,.015,.013,doorHandleMetal);
+ }
+ const tipX=door.x+w*Math.cos(door.angle)/unit,tipZ=door.z-w*Math.sin(door.angle)/unit;
+ const dx=Math.abs(Math.sin(door.angle))*depth/unit/2,dz=Math.abs(Math.cos(door.angle))*depth/unit/2;
+ fittedDoor('AR-DOOR-PR'+door.number,'ПР-'+door.number+' · распашная дверь',door.room,[leaf],
+  {a:Math.min(door.x,tipX)-dx,b:Math.min(door.z,tipZ)-dz,c:Math.max(door.x,tipX)+dx,d:Math.max(door.z,tipZ)+dz},door.pages,
+  'Полотно 640 × 2650 мм, проём 700 × 2690 мм. '+door.swing+' В туре дверь полностью открыта. Окраска в цвет стены, скрытая коробка. Подбор фурнитуры и привязка высоты после обмера чистого пола.');
+}
