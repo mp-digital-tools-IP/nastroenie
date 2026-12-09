@@ -135,6 +135,7 @@ function syncUI(){
  roomSelect.value=onStairs?'':(room??'');
  el('zoomTools').hidden=state.view==='walk';el('traceBtn').hidden=state.view!=='plan';el('traceBtn').classList.toggle('on',!!state.trace&&state.view==='plan');el('measureBtn').hidden=state.view!=='plan';el('measureBtn').classList.toggle('on',state.measure);renderer.domElement.classList.toggle('measure',state.measure);
  el('stairsBar').hidden=p.id!=='stairs';el('stairSelect').value=state.stair;
+ window.RoomScenes?.sync()
 }
 function clearMeasure(){
  state.measure=false;pendingMeasure=null;
@@ -258,6 +259,7 @@ function tick(time){
    move(player.x,player.z+(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*side)*speed)
   }
   window.RoomActions?.tick(dt);
+  window.RoomScenes?.tick(dt);
   if(needsFrame&&viewport.clientWidth)render()
  }
  requestAnimationFrame(tick)
@@ -275,7 +277,7 @@ function selectRecord(r){
   el('objnote').textContent=note;el('objSource').onclick=()=>showSheets(sourcePages(r));
   el('addNote').onclick=()=>openTasks(r.stage,r.id)
  }
- needsFrame=true
+ window.RoomScenes?.syncInspector();needsFrame=true
 }
 function placeMeasure(p){
  if(!pendingMeasure){

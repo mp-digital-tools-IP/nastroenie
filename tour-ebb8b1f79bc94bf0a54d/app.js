@@ -27,6 +27,7 @@ const hosted=location.protocol==='http:'||location.protocol==='https:';
 const projectFolder=decodeURIComponent(location.pathname).split('/').includes('03 Модель ремонта');
 if(hosted||!projectFolder){
  el('ownerGuide').href=hosted?'guide/':'guide/index.html';
+ el('budgetGuide').href='guide/plan.html';
  el('openingNote').href=hosted?'guide/opening/':'guide/opening/index.html'
 }
 function setDoc(n){
@@ -51,6 +52,9 @@ function setLayout(id,focusLiving=false){
  const checkPosition=id!==state.layout&&state.tab==='model'&&state.view==='walk'&&state.floor===0&&
   player.feet<.01&&!window.RoomActions?.seated&&!positionBlocked(0,player.x,player.z);
  state.layout=id;el('layoutSelect').value=id;
+ const budgetUrl=new URL(el('budgetGuide').href);
+ budgetUrl.searchParams.set('layout',id);
+ el('budgetGuide').href=budgetUrl.href;
  const link=document.querySelector('.fileActions a');
  const file={open:'Модель квартиры.ifc',guest:'Квартира с гостевой зоной.ifc',nursery:'Квартира с детской зоной.ifc'}[id];
  link.href='Передача/'+file;link.textContent='IFC этой планировки';
